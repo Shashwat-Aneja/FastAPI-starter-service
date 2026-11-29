@@ -103,3 +103,17 @@ def normalize(values: List[float] = Query(...)):
     scaled = [value / scale for value in values]
     length = math.hypot(*scaled)
     return {"operation": "normalize", "count": len(values), "unit_vector": [value / length for value in scaled]}
+
+
+@router.get("/quantile")
+def quantile(q: float, values: List[float] = Query(...)):
+    """Linearly interpolate a bounded finite sample at q in [0, 1]."""
+    if not math.isfinite(q) or not 0 <= q <= 1 or not 1 <= len(values) <= 1000 or any(not math.isfinite(value) for value in values):
+        raise HTTPException(status_code=422, detail="Provide q from 0 to 1 and 1–1000 finite values.")
+    ordered = sorted(values)
+    position = Fraction.from_float(q) * (len(ordered) - 1)
+    lower = position.numerator // position.denominator
+    weight = position - lower
+    upper = min(lower + 1, len(ordered) - 1)
+    result = float(Fraction.from_float(ordered[lower]) * (1 - weight) + Fraction.from_float(ordered[upper]) * weight)
+    return {"operation": "quantile", "q": q, "count": len(values), "method": "linear", "result": _finite_result(result)}

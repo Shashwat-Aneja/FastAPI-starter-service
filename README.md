@@ -99,3 +99,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `create_app(cors_origins=["https://example.com"])` builds an isolated service with opt-in browser CORS for GET/HEAD and X-Request-ID requests. Credentials are disabled. The default exported `app` retains CORS disabled. Configure literal trusted origins (or an explicit wildcard) in your server entry point; this factory does not deploy anything.
 
 `GET /math/normalize?values=3&values=4` returns a unit vector for 1–1000 finite coordinates. Scaling before magnitude calculation supports representable unit directions even when the original norm would overflow. Zero vectors and invalid coordinates return 422.
+
+`GET /math/quantile?q=0.25&values=1&values=3&values=5&values=7` returns the linear interpolated quantile at position `q*(n-1)`. Inputs are 1–1000 finite values and q in [0,1]. Rational interpolation avoids overflow from opposite extreme values or large same-sign midpoints; q=0/1 returns the minimum/maximum.
