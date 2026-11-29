@@ -90,3 +90,16 @@ def hypot(values: List[float] = Query(...)):
     if not 1 <= len(values) <= 1000 or any(not math.isfinite(value) for value in values):
         raise HTTPException(status_code=422, detail="Provide 1–1000 finite numeric values.")
     return {"operation": "hypot", "count": len(values), "result": _finite_result(math.hypot(*values))}
+
+
+@router.get("/normalize")
+def normalize(values: List[float] = Query(...)):
+    """Normalize a nonzero finite vector without overflowing its magnitude."""
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(value) for value in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite numeric values.")
+    scale = max(abs(value) for value in values)
+    if scale == 0:
+        raise HTTPException(status_code=422, detail="A zero vector cannot be normalized.")
+    scaled = [value / scale for value in values]
+    length = math.hypot(*scaled)
+    return {"operation": "normalize", "count": len(values), "unit_vector": [value / length for value in scaled]}

@@ -97,3 +97,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/hypot?values=3&values=4` returns a stable Euclidean norm. Supply 1–1000 finite coordinates; an unrepresentable result returns 422.
 
 `create_app(cors_origins=["https://example.com"])` builds an isolated service with opt-in browser CORS for GET/HEAD and X-Request-ID requests. Credentials are disabled. The default exported `app` retains CORS disabled. Configure literal trusted origins (or an explicit wildcard) in your server entry point; this factory does not deploy anything.
+
+`GET /math/normalize?values=3&values=4` returns a unit vector for 1–1000 finite coordinates. Scaling before magnitude calculation supports representable unit directions even when the original norm would overflow. Zero vectors and invalid coordinates return 422.
