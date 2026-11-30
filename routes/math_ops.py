@@ -1,4 +1,5 @@
 import math
+import sys
 from fractions import Fraction
 
 from fastapi import APIRouter, HTTPException, Query
@@ -117,3 +118,33 @@ def quantile(q: float, values: List[float] = Query(...)):
     upper = min(lower + 1, len(ordered) - 1)
     result = float(Fraction.from_float(ordered[lower]) * (1 - weight) + Fraction.from_float(ordered[upper]) * weight)
     return {"operation": "quantile", "q": q, "count": len(values), "method": "linear", "result": _finite_result(result)}
+
+
+@router.get("/dot")
+def dot(x: List[float] = Query(...), y: List[float] = Query(...)):
+    if not 1 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
+        raise HTTPException(status_code=422, detail="Provide equally sized vectors of 1–1000 finite coordinates.")
+    try:
+        products = [a * b for a, b in zip(x, y)]
+        if any((product == 0 and a != 0 and b != 0) or 0 < abs(product) < sys.float_info.min for product, a, b in zip(products, x, y)):
+            raise OverflowError
+        result = math.fsum(products)
+        if not math.isfinite(result):
+            raise OverflowError
+    except (ValueError, OverflowError):
+        exact = sum((Fraction.from_float(a) * Fraction.from_float(b) for a, b in zip(x, y)), Fraction())
+        try:
+            result = float(exact)
+        except OverflowError:
+            raise HTTPException(status_code=422, detail="Dot product is outside the supported numeric range.")
+    return {"operation": "dot", "count": len(x), "result": _finite_result(result)}
+
+
+@router.get("/weighted-mean")
+def weighted_mean(values: List[float] = Query(...), weights: List[float] = Query(...)):
+    if not 1 <= len(values) <= 1000 or len(values) != len(weights) or any(not math.isfinite(v) for v in values + weights) or any(w < 0 for w in weights) or not any(w > 0 for w in weights):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite values and matching non-negative weights with a positive total.")
+    exact_weights = [Fraction.from_float(w) for w in weights]
+    total = sum(exact_weights, Fraction())
+    numerator = sum((Fraction.from_float(v) * w for v, w in zip(values, exact_weights)), Fraction())
+    return {"operation": "weighted_mean", "count": len(values), "result": _finite_result(float(numerator / total))}
