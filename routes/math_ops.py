@@ -138,3 +138,13 @@ def dot(x: List[float] = Query(...), y: List[float] = Query(...)):
         except OverflowError:
             raise HTTPException(status_code=422, detail="Dot product is outside the supported numeric range.")
     return {"operation": "dot", "count": len(x), "result": _finite_result(result)}
+
+
+@router.get("/weighted-mean")
+def weighted_mean(values: List[float] = Query(...), weights: List[float] = Query(...)):
+    if not 1 <= len(values) <= 1000 or len(values) != len(weights) or any(not math.isfinite(v) for v in values + weights) or any(w < 0 for w in weights) or not any(w > 0 for w in weights):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite values and matching non-negative weights with a positive total.")
+    exact_weights = [Fraction.from_float(w) for w in weights]
+    total = sum(exact_weights, Fraction())
+    numerator = sum((Fraction.from_float(v) * w for v, w in zip(values, exact_weights)), Fraction())
+    return {"operation": "weighted_mean", "count": len(values), "result": _finite_result(float(numerator / total))}

@@ -103,3 +103,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/quantile?q=0.25&values=1&values=3&values=5&values=7` returns the linear interpolated quantile at position `q*(n-1)`. Inputs are 1–1000 finite values and q in [0,1]. Rational interpolation avoids overflow from opposite extreme values or large same-sign midpoints; q=0/1 returns the minimum/maximum.
 
 `GET /math/dot` accepts repeated equally sized `x` and `y` vectors (1–1000 finite coordinates). Compensated summation is used normally, with exact rational fallback when intermediate products overflow but the final result may be representable. Unrepresentable final results return 422.
+
+`GET /math/weighted-mean` accepts 1–1000 repeated `values` and matching non-negative `weights`, with at least one positive weight. Exact rational accumulation avoids overflowing intermediate products or totals when the convex weighted mean is finite. Invalid/mismatched weights return 422.
