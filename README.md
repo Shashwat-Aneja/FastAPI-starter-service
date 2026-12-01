@@ -105,3 +105,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/dot` accepts repeated equally sized `x` and `y` vectors (1–1000 finite coordinates). Compensated summation is used normally, with exact rational fallback when intermediate products overflow but the final result may be representable. Unrepresentable final results return 422.
 
 `GET /math/weighted-mean` accepts 1–1000 repeated `values` and matching non-negative `weights`, with at least one positive weight. Exact rational accumulation avoids overflowing intermediate products or totals when the convex weighted mean is finite. Invalid/mismatched weights return 422.
+
+`GET /math/median-absolute-deviation?values=1&values=2&values=3&values=100` returns the sample median and unscaled median absolute deviation. Accepts 1–1000 finite values. Exact rational intermediate medians/deviations prevent overflowing representable answers; invalid inputs return 422. No Gaussian consistency scale is applied.
