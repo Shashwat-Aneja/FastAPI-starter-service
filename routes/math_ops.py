@@ -148,3 +148,21 @@ def weighted_mean(values: List[float] = Query(...), weights: List[float] = Query
     total = sum(exact_weights, Fraction())
     numerator = sum((Fraction.from_float(v) * w for v, w in zip(values, exact_weights)), Fraction())
     return {"operation": "weighted_mean", "count": len(values), "result": _finite_result(float(numerator / total))}
+
+
+@router.get("/median-absolute-deviation")
+def median_absolute_deviation(values: List[float] = Query(...)):
+    """Return the unscaled robust spread of a bounded finite sample."""
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(value) for value in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite numeric values.")
+    def median(ordered):
+        middle = len(ordered) // 2
+        return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+    exact = sorted(Fraction.from_float(value) for value in values)
+    center = median(exact)
+    deviation = median(sorted(abs(value - center) for value in exact))
+    try:
+        result = float(deviation)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Deviation is outside the supported numeric range.")
+    return {"operation": "median_absolute_deviation", "count": len(values), "median": float(center), "result": _finite_result(result), "scaled": False}
