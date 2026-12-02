@@ -107,3 +107,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/weighted-mean` accepts 1–1000 repeated `values` and matching non-negative `weights`, with at least one positive weight. Exact rational accumulation avoids overflowing intermediate products or totals when the convex weighted mean is finite. Invalid/mismatched weights return 422.
 
 `GET /math/median-absolute-deviation?values=1&values=2&values=3&values=100` returns the sample median and unscaled median absolute deviation. Accepts 1–1000 finite values. Exact rational intermediate medians/deviations prevent overflowing representable answers; invalid inputs return 422. No Gaussian consistency scale is applied.
+
+`GET /math/cosine-similarity?x=3&x=4&y=-3&y=-4` compares equally sized nonzero vectors of 1–1000 finite coordinates. Independent scaling avoids overflowing/underflowing intermediate norms; roundoff is clamped to [-1,1]. Zero, nonfinite and mismatched vectors return 422.

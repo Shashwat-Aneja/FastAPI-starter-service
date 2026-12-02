@@ -166,3 +166,15 @@ def median_absolute_deviation(values: List[float] = Query(...)):
     except OverflowError:
         raise HTTPException(status_code=422, detail="Deviation is outside the supported numeric range.")
     return {"operation": "median_absolute_deviation", "count": len(values), "median": float(center), "result": _finite_result(result), "scaled": False}
+
+
+@router.get("/cosine-similarity")
+def cosine_similarity(x: List[float] = Query(...), y: List[float] = Query(...)):
+    if not 1 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
+        raise HTTPException(status_code=422, detail="Provide equally sized vectors of 1–1000 finite coordinates.")
+    scale_x, scale_y = max(map(abs, x)), max(map(abs, y))
+    if not scale_x or not scale_y:
+        raise HTTPException(status_code=422, detail="Cosine similarity requires nonzero vectors.")
+    a, b = [v / scale_x for v in x], [v / scale_y for v in y]
+    result = math.fsum(u * v for u, v in zip(a, b)) / math.hypot(*a) / math.hypot(*b)
+    return {"operation": "cosine_similarity", "count": len(x), "result": max(-1.0, min(1.0, result))}
