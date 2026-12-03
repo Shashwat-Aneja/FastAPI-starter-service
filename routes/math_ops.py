@@ -178,3 +178,12 @@ def cosine_similarity(x: List[float] = Query(...), y: List[float] = Query(...)):
     a, b = [v / scale_x for v in x], [v / scale_y for v in y]
     result = math.fsum(u * v for u, v in zip(a, b)) / math.hypot(*a) / math.hypot(*b)
     return {"operation": "cosine_similarity", "count": len(x), "result": max(-1.0, min(1.0, result))}
+
+
+@router.get("/root-mean-square")
+def root_mean_square(values: List[float] = Query(...)):
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) for v in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite numeric values.")
+    scale = max(map(abs, values))
+    result = scale * math.sqrt(math.fsum((v / scale) ** 2 for v in values) / len(values)) if scale else 0.0
+    return {"operation": "root_mean_square", "count": len(values), "result": _finite_result(result)}
