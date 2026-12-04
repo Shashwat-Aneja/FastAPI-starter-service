@@ -111,3 +111,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/cosine-similarity?x=3&x=4&y=-3&y=-4` compares equally sized nonzero vectors of 1–1000 finite coordinates. Independent scaling avoids overflowing/underflowing intermediate norms; roundoff is clamped to [-1,1]. Zero, nonfinite and mismatched vectors return 422.
 
 `GET /math/root-mean-square?values=3&values=4` reports RMS over 1–1000 finite values. Scaling before squaring avoids overflowing or underflowing an otherwise representable RMS. Zero-only samples return zero; invalid populations return 422.
+
+`GET /math/geometric-mean?values=1&values=4&values=16` computes the geometric mean of 1–1000 positive finite values using summed logarithms, avoiding intermediate product overflow/underflow. Results are clamped to the mathematical input range for roundoff; zero, negative and nonfinite samples return 422.
