@@ -187,3 +187,17 @@ def root_mean_square(values: List[float] = Query(...)):
     scale = max(map(abs, values))
     result = scale * math.sqrt(math.fsum((v / scale) ** 2 for v in values) / len(values)) if scale else 0.0
     return {"operation": "root_mean_square", "count": len(values), "result": _finite_result(result)}
+
+
+@router.get("/geometric-mean")
+def geometric_mean(values: List[float] = Query(...)):
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) or v <= 0 for v in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 positive finite values.")
+    logarithmic_mean = math.fsum(math.log(v) for v in values) / len(values)
+    try:
+        result = math.exp(logarithmic_mean)
+    except OverflowError:
+        # A positive geometric mean cannot exceed the largest input.
+        result = max(values)
+    result = min(max(values), max(min(values), result))
+    return {"operation": "geometric_mean", "count": len(values), "result": _finite_result(result)}
