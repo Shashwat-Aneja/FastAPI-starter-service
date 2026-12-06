@@ -201,3 +201,29 @@ def geometric_mean(values: List[float] = Query(...)):
         result = max(values)
     result = min(max(values), max(min(values), result))
     return {"operation": "geometric_mean", "count": len(values), "result": _finite_result(result)}
+
+
+@router.get("/harmonic-mean")
+def harmonic_mean(values: List[float] = Query(...)):
+    """Average positive rates without reciprocal overflow or underflow."""
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) or v <= 0 for v in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 positive finite values.")
+    reciprocal_sum = sum((1 / Fraction.from_float(v) for v in values), Fraction())
+    result = float(Fraction(len(values)) / reciprocal_sum)
+    return {"operation": "harmonic_mean", "count": len(values), "result": _finite_result(result)}
+
+
+@router.get("/variance")
+def variance(values: List[float] = Query(...), sample: bool = False):
+    """Return population variance, or the unbiased sample estimate, exactly centered."""
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) for v in values) or (sample and len(values) < 2):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite values; sample variance requires at least two.")
+    exact = [Fraction.from_float(v) for v in values]
+    center = sum(exact, Fraction()) / len(exact)
+    divisor = len(exact) - int(sample)
+    squared = sum(((v - center) ** 2 for v in exact), Fraction()) / divisor
+    try:
+        result = float(squared)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Variance is outside the supported numeric range.")
+    return {"operation": "variance", "count": len(values), "sample": sample, "mean": float(center), "result": _finite_result(result)}
