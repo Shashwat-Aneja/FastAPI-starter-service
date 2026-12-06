@@ -113,3 +113,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/root-mean-square?values=3&values=4` reports RMS over 1–1000 finite values. Scaling before squaring avoids overflowing or underflowing an otherwise representable RMS. Zero-only samples return zero; invalid populations return 422.
 
 `GET /math/geometric-mean?values=1&values=4&values=16` computes the geometric mean of 1–1000 positive finite values using summed logarithms, avoiding intermediate product overflow/underflow. Results are clamped to the mathematical input range for roundoff; zero, negative and nonfinite samples return 422.
+
+`GET /math/harmonic-mean?values=1&values=2` computes a bounded positive-rate average using exact reciprocal arithmetic before final float conversion. Accepts 1..1000 positive finite values.

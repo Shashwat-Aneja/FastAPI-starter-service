@@ -201,3 +201,13 @@ def geometric_mean(values: List[float] = Query(...)):
         result = max(values)
     result = min(max(values), max(min(values), result))
     return {"operation": "geometric_mean", "count": len(values), "result": _finite_result(result)}
+
+
+@router.get("/harmonic-mean")
+def harmonic_mean(values: List[float] = Query(...)):
+    """Average positive rates without reciprocal overflow or underflow."""
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) or v <= 0 for v in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 positive finite values.")
+    reciprocal_sum = sum((1 / Fraction.from_float(v) for v in values), Fraction())
+    result = float(Fraction(len(values)) / reciprocal_sum)
+    return {"operation": "harmonic_mean", "count": len(values), "result": _finite_result(result)}
