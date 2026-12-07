@@ -227,3 +227,21 @@ def variance(values: List[float] = Query(...), sample: bool = False):
     except OverflowError:
         raise HTTPException(status_code=422, detail="Variance is outside the supported numeric range.")
     return {"operation": "variance", "count": len(values), "sample": sample, "mean": float(center), "result": _finite_result(result)}
+
+
+@router.get("/standard-deviation")
+def standard_deviation(values: List[float] = Query(...), sample: bool = False):
+    """Compute centered spread even when its intermediate variance cannot fit."""
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) for v in values) or (sample and len(values) < 2):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite values; sample spread requires at least two.")
+    exact = [Fraction.from_float(v) for v in values]
+    center = sum(exact, Fraction()) / len(exact)
+    deviations = [abs(v - center) for v in exact]
+    scale = max(deviations)
+    divisor = len(exact) - int(sample)
+    normalized = math.sqrt(math.fsum(float(v / scale) ** 2 for v in deviations) / divisor) if scale else 0.0
+    try:
+        result = float(scale * Fraction.from_float(normalized))
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Standard deviation is outside the supported numeric range.")
+    return {"operation": "standard_deviation", "count": len(values), "sample": sample, "mean": float(center), "result": _finite_result(result)}
