@@ -119,3 +119,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/variance?values=1&values=2` returns population variance by default; `sample=true` uses N-1 and requires at least two values. Exact rational centering avoids cancellation/overflow for equal large values; an unrepresentable float variance returns 422. Accepts at most 1000 finite values.
 
 `GET /math/standard-deviation?values=1&values=2` computes population spread, or `sample=true` for N-1. Exact centering and scaled squares avoid intermediate variance overflow/underflow when the standard deviation remains representable. Accepts 1..1000 finite values; sample requires two. Unrepresentable final results return 422.
+
+GET /math/covariance accepts paired x/y vectors of 1..1000 finite values. Population covariance is the default; sample=true uses N-1 and requires two. Exact centering/products avoid intermediate overflow and cancellation; an unrepresentable final float returns 422.

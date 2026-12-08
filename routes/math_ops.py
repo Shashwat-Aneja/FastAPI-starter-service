@@ -245,3 +245,18 @@ def standard_deviation(values: List[float] = Query(...), sample: bool = False):
     except OverflowError:
         raise HTTPException(status_code=422, detail="Standard deviation is outside the supported numeric range.")
     return {"operation": "standard_deviation", "count": len(values), "sample": sample, "mean": float(center), "result": _finite_result(result)}
+
+
+@router.get("/covariance")
+def covariance(x: List[float] = Query(...), y: List[float] = Query(...), sample: bool = False):
+    """Compute bounded paired covariance with exact centering/products."""
+    if not 1 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y) or (sample and len(x) < 2):
+        raise HTTPException(status_code=422, detail="Provide matching vectors of 1–1000 finite values; sample covariance requires two.")
+    a, b = [Fraction.from_float(v) for v in x], [Fraction.from_float(v) for v in y]
+    center_a, center_b = sum(a, Fraction()) / len(a), sum(b, Fraction()) / len(b)
+    exact = sum(((u - center_a) * (v - center_b) for u, v in zip(a, b)), Fraction()) / (len(a) - int(sample))
+    try:
+        result = float(exact)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Covariance is outside the supported numeric range.")
+    return {"operation": "covariance", "count": len(a), "sample": sample, "x_mean": float(center_a), "y_mean": float(center_b), "result": _finite_result(result)}
