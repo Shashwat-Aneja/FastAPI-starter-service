@@ -121,3 +121,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 `GET /math/standard-deviation?values=1&values=2` computes population spread, or `sample=true` for N-1. Exact centering and scaled squares avoid intermediate variance overflow/underflow when the standard deviation remains representable. Accepts 1..1000 finite values; sample requires two. Unrepresentable final results return 422.
 
 GET /math/covariance accepts paired x/y vectors of 1..1000 finite values. Population covariance is the default; sample=true uses N-1 and requires two. Exact centering/products avoid intermediate overflow and cancellation; an unrepresentable final float returns 422.
+
+GET /math/correlation computes Pearson correlation for aligned nonconstant vectors of 2..1000 finite values. Exact centering and rational scaling avoid intermediate range failures before normalized float arithmetic. Constant vectors and invalid populations return 422; final rounding is clamped to [-1,1]. This is association, not evidence of causation.

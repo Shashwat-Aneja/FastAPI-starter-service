@@ -260,3 +260,19 @@ def covariance(x: List[float] = Query(...), y: List[float] = Query(...), sample:
     except OverflowError:
         raise HTTPException(status_code=422, detail="Covariance is outside the supported numeric range.")
     return {"operation": "covariance", "count": len(a), "sample": sample, "x_mean": float(center_a), "y_mean": float(center_b), "result": _finite_result(result)}
+
+
+@router.get("/correlation")
+def correlation(x: List[float] = Query(...), y: List[float] = Query(...)):
+    """Compute bounded Pearson correlation without overflowing centered scales."""
+    if not 2 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
+        raise HTTPException(status_code=422, detail="Provide aligned vectors of 2–1000 finite values.")
+    a, b = [Fraction.from_float(v) for v in x], [Fraction.from_float(v) for v in y]
+    center_a, center_b = sum(a, Fraction()) / len(a), sum(b, Fraction()) / len(b)
+    a, b = [v - center_a for v in a], [v - center_b for v in b]
+    scale_a, scale_b = max(map(abs, a)), max(map(abs, b))
+    if not scale_a or not scale_b:
+        raise HTTPException(status_code=422, detail="Correlation requires nonconstant vectors.")
+    a, b = [float(v / scale_a) for v in a], [float(v / scale_b) for v in b]
+    result = math.fsum(u * v for u, v in zip(a, b)) / math.hypot(*a) / math.hypot(*b)
+    return {"operation": "correlation", "count": len(a), "result": max(-1.0, min(1.0, result))}
