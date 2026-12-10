@@ -276,3 +276,19 @@ def correlation(x: List[float] = Query(...), y: List[float] = Query(...)):
     a, b = [float(v / scale_a) for v in a], [float(v / scale_b) for v in b]
     result = math.fsum(u * v for u, v in zip(a, b)) / math.hypot(*a) / math.hypot(*b)
     return {"operation": "correlation", "count": len(a), "result": max(-1.0, min(1.0, result))}
+
+
+@router.get("/error-metrics")
+def error_metrics(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Measure paired prediction errors without intermediate range overflow."""
+    if not 1 <= len(actual) <= 1000 or len(actual) != len(predicted) or any(not math.isfinite(v) for v in actual + predicted):
+        raise HTTPException(status_code=422, detail="Provide aligned actual/predicted vectors of 1–1000 finite values.")
+    errors = [abs(Fraction.from_float(a) - Fraction.from_float(p)) for a, p in zip(actual, predicted)]
+    scale = max(errors)
+    normalized_rms = math.sqrt(math.fsum(float(e / scale) ** 2 for e in errors) / len(errors)) if scale else 0.0
+    try:
+        mae = float(sum(errors, Fraction()) / len(errors))
+        rmse = float(scale * Fraction.from_float(normalized_rms))
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Prediction error metrics are outside the supported numeric range.")
+    return {"operation": "error_metrics", "count": len(errors), "mae": _finite_result(mae), "rmse": _finite_result(rmse)}

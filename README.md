@@ -123,3 +123,5 @@ Both `/healthz` and `/readyz` support HEAD probes with no response body. Health 
 GET /math/covariance accepts paired x/y vectors of 1..1000 finite values. Population covariance is the default; sample=true uses N-1 and requires two. Exact centering/products avoid intermediate overflow and cancellation; an unrepresentable final float returns 422.
 
 GET /math/correlation computes Pearson correlation for aligned nonconstant vectors of 2..1000 finite values. Exact centering and rational scaling avoid intermediate range failures before normalized float arithmetic. Constant vectors and invalid populations return 422; final rounding is clamped to [-1,1]. This is association, not evidence of causation.
+
+GET /math/error-metrics accepts aligned actual/predicted vectors of 1..1000 finite values and returns count, MAE and RMSE in the input units. Exact absolute differences and scaled RMS avoid overflow in intermediate subtraction/squaring when final results fit. Mismatched, empty, nonfinite or excessive populations and unrepresentable final metrics return 422. All-zero errors return zero.
