@@ -127,3 +127,5 @@ GET /math/correlation computes Pearson correlation for aligned nonconstant vecto
 GET /math/error-metrics accepts aligned actual/predicted vectors of 1..1000 finite values and returns count, MAE and RMSE in the input units. Exact absolute differences and scaled RMS avoid overflow in intermediate subtraction/squaring when final results fit. Mismatched, empty, nonfinite or excessive populations and unrepresentable final metrics return 422. All-zero errors return zero.
 
 GET /math/r2-score evaluates aligned actual/predicted vectors of 2..1000 finite values against the mean baseline. Exact centered sums avoid intermediate square overflow/underflow. Negative scores are retained; constant actual values, invalid populations and unrepresentable final scores return 422.
+
+GET /math/linear-fit returns slope/intercept for an ordinary least-squares line over aligned finite x/y vectors of 2..1000 values. Exact centering/products prevent intermediate range loss; coefficients are rounded to floats for JSON. Constant x, invalid populations or unrepresentable coefficients return 422; constant y is supported.
