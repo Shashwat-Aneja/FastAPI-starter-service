@@ -292,3 +292,41 @@ def error_metrics(actual: List[float] = Query(...), predicted: List[float] = Que
     except OverflowError:
         raise HTTPException(status_code=422, detail="Prediction error metrics are outside the supported numeric range.")
     return {"operation": "error_metrics", "count": len(errors), "mae": _finite_result(mae), "rmse": _finite_result(rmse)}
+
+
+@router.get("/r2-score")
+def r2_score(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Evaluate prediction quality against the actual-value mean baseline."""
+    if not 2 <= len(actual) <= 1000 or len(actual) != len(predicted) or any(not math.isfinite(v) for v in actual + predicted):
+        raise HTTPException(status_code=422, detail="Provide aligned actual/predicted vectors of 2–1000 finite values.")
+    a, p = [Fraction.from_float(v) for v in actual], [Fraction.from_float(v) for v in predicted]
+    center = sum(a, Fraction()) / len(a)
+    total = sum(((v - center) ** 2 for v in a), Fraction())
+    if not total:
+        raise HTTPException(status_code=422, detail="R-squared requires nonconstant actual values.")
+    residual = sum(((v - estimate) ** 2 for v, estimate in zip(a, p)), Fraction())
+    try:
+        result = float(1 - residual / total)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="R-squared is outside the supported numeric range.")
+    return {"operation": "r2_score", "count": len(a), "result": _finite_result(result)}
+
+
+@router.get("/linear-fit")
+def linear_fit(x: List[float] = Query(...), y: List[float] = Query(...)):
+    """Fit an ordinary least-squares line with exact centered arithmetic."""
+    if not 2 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
+        raise HTTPException(status_code=422, detail="Provide aligned x/y vectors of 2–1000 finite values.")
+    a, b = [Fraction.from_float(v) for v in x], [Fraction.from_float(v) for v in y]
+    mx, my = sum(a, Fraction()) / len(a), sum(b, Fraction()) / len(b)
+    dx = [v - mx for v in a]
+    denominator = sum((v * v for v in dx), Fraction())
+    if not denominator:
+        raise HTTPException(status_code=422, detail="Linear fitting requires nonconstant x values.")
+    slope = sum((u * (v - my) for u, v in zip(dx, b)), Fraction()) / denominator
+    intercept = my - slope * mx
+    try:
+        slope, intercept = float(slope), float(intercept)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Line coefficients are outside the supported numeric range.")
+    return {"operation": "linear_fit", "count": len(a), "slope": _finite_result(slope), "intercept": _finite_result(intercept)}
