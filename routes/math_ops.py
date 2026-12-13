@@ -383,3 +383,17 @@ def interpolate(at: float, x: List[float] = Query(...), y: List[float] = Query(.
     b, v = points[right]
     value = u + (Fraction(at) - a) * (v - u) / (b - a)
     return {"operation": "interpolate", "count": len(x), "result": float(value)}
+
+
+def _shifted_exponentials(values):
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) for v in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite values.")
+    peak = max(values)
+    return peak, [math.exp(v - peak) for v in values]
+
+
+@router.get("/softmax")
+def softmax(values: List[float] = Query(...)):
+    _, weights = _shifted_exponentials(values)
+    total = math.fsum(weights)
+    return {"operation": "softmax", "count": len(values), "result": [v / total for v in weights]}

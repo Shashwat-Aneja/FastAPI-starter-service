@@ -141,3 +141,7 @@ Integrate sampled y over strictly increasing x using the trapezoidal rule. Suppl
 ### GET `/math/interpolate`
 
 Interpolate a value at query parameter at within sampled x and y data. Requires strictly increasing x and at least two aligned points. Extrapolation is rejected. Repeat query keys for vector inputs. Maximum 1000 finite entries per vector. Invalid inputs return HTTP 422.
+
+### GET `/math/softmax`
+
+Convert logits supplied as values to normalized probabilities in input order. Requires at least one logit. Repeat query keys for vector inputs. Maximum 1000 finite entries per vector. Invalid inputs return HTTP 422.
