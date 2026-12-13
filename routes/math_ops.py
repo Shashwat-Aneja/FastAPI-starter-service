@@ -330,3 +330,25 @@ def linear_fit(x: List[float] = Query(...), y: List[float] = Query(...)):
     except OverflowError:
         raise HTTPException(status_code=422, detail="Line coefficients are outside the supported numeric range.")
     return {"operation": "linear_fit", "count": len(a), "slope": _finite_result(slope), "intercept": _finite_result(intercept)}
+
+
+def _midranks(values):
+    indices = sorted(range(len(values)), key=values.__getitem__)
+    ranks = [0.0] * len(values)
+    start = 0
+    while start < len(indices):
+        end = start + 1
+        while end < len(indices) and values[indices[end]] == values[indices[start]]:
+            end += 1
+        for index in indices[start:end]:
+            ranks[index] = (start + 1 + end) / 2
+        start = end
+    return ranks
+
+
+@router.get("/spearman")
+def spearman(x: List[float] = Query(...), y: List[float] = Query(...)):
+    if not 2 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
+        raise HTTPException(status_code=422, detail="Provide aligned vectors of 2–1000 finite values.")
+    result = correlation(_midranks(x), _midranks(y))
+    return {**result, "operation": "spearman"}
