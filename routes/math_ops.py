@@ -352,3 +352,22 @@ def spearman(x: List[float] = Query(...), y: List[float] = Query(...)):
         raise HTTPException(status_code=422, detail="Provide aligned vectors of 2–1000 finite values.")
     result = correlation(_midranks(x), _midranks(y))
     return {**result, "operation": "spearman"}
+
+
+def _sample_points(x, y):
+    if (not 2 <= len(x) <= 1000 or len(x) != len(y)
+            or any(not math.isfinite(v) for v in x + y)
+            or any(a >= b for a, b in zip(x, x[1:]))):
+        raise HTTPException(status_code=422, detail="Provide 2–1000 finite paired points in increasing x order.")
+    return [(Fraction(a), Fraction(b)) for a, b in zip(x, y)]
+
+
+@router.get("/trapezoid")
+def trapezoid(x: List[float] = Query(...), y: List[float] = Query(...)):
+    points = _sample_points(x, y)
+    area = sum((b - a) * (u + v) / 2 for (a, u), (b, v) in zip(points, points[1:]))
+    try:
+        result = float(area)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Integral exceeds the supported numeric range.")
+    return {"operation": "trapezoid", "count": len(x), "result": result}
