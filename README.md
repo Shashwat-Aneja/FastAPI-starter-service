@@ -145,3 +145,7 @@ Interpolate a value at query parameter at within sampled x and y data. Requires 
 ### GET `/math/softmax`
 
 Convert logits supplied as values to normalized probabilities in input order. Requires at least one logit. Repeat query keys for vector inputs. Maximum 1000 finite entries per vector. Invalid inputs return HTTP 422.
+
+### GET `/math/log-sum-exp`
+
+Combine log weights supplied as values without exponentiating the largest value directly. Requires at least one weight and returns the natural log of the sum of exponentials. Repeat query keys for vector inputs. Maximum 1000 finite entries per vector. Invalid inputs return HTTP 422.

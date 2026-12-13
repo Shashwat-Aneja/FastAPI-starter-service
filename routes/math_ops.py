@@ -397,3 +397,11 @@ def softmax(values: List[float] = Query(...)):
     _, weights = _shifted_exponentials(values)
     total = math.fsum(weights)
     return {"operation": "softmax", "count": len(values), "result": [v / total for v in weights]}
+
+
+@router.get("/log-sum-exp")
+def log_sum_exp(values: List[float] = Query(...)):
+    peak, weights = _shifted_exponentials(values)
+    weights.remove(1.0)
+    result = peak + math.log1p(math.fsum(weights))
+    return {"operation": "log_sum_exp", "count": len(values), "result": _finite_result(result)}
