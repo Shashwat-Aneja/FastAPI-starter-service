@@ -371,3 +371,15 @@ def trapezoid(x: List[float] = Query(...), y: List[float] = Query(...)):
     except OverflowError:
         raise HTTPException(status_code=422, detail="Integral exceeds the supported numeric range.")
     return {"operation": "trapezoid", "count": len(x), "result": result}
+
+
+@router.get("/interpolate")
+def interpolate(at: float, x: List[float] = Query(...), y: List[float] = Query(...)):
+    points = _sample_points(x, y)
+    if not x[0] <= at <= x[-1]:
+        raise HTTPException(status_code=422, detail="Query point must lie within the sample range.")
+    right = next(i for i in range(1, len(x)) if at <= x[i])
+    a, u = points[right - 1]
+    b, v = points[right]
+    value = u + (Fraction(at) - a) * (v - u) / (b - a)
+    return {"operation": "interpolate", "count": len(x), "result": float(value)}
