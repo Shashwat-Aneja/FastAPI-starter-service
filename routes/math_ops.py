@@ -330,3 +330,78 @@ def linear_fit(x: List[float] = Query(...), y: List[float] = Query(...)):
     except OverflowError:
         raise HTTPException(status_code=422, detail="Line coefficients are outside the supported numeric range.")
     return {"operation": "linear_fit", "count": len(a), "slope": _finite_result(slope), "intercept": _finite_result(intercept)}
+
+
+def _midranks(values):
+    indices = sorted(range(len(values)), key=values.__getitem__)
+    ranks = [0.0] * len(values)
+    start = 0
+    while start < len(indices):
+        end = start + 1
+        while end < len(indices) and values[indices[end]] == values[indices[start]]:
+            end += 1
+        for index in indices[start:end]:
+            ranks[index] = (start + 1 + end) / 2
+        start = end
+    return ranks
+
+
+@router.get("/spearman")
+def spearman(x: List[float] = Query(...), y: List[float] = Query(...)):
+    if not 2 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
+        raise HTTPException(status_code=422, detail="Provide aligned vectors of 2–1000 finite values.")
+    result = correlation(_midranks(x), _midranks(y))
+    return {**result, "operation": "spearman"}
+
+
+def _sample_points(x, y):
+    if (not 2 <= len(x) <= 1000 or len(x) != len(y)
+            or any(not math.isfinite(v) for v in x + y)
+            or any(a >= b for a, b in zip(x, x[1:]))):
+        raise HTTPException(status_code=422, detail="Provide 2–1000 finite paired points in increasing x order.")
+    return [(Fraction(a), Fraction(b)) for a, b in zip(x, y)]
+
+
+@router.get("/trapezoid")
+def trapezoid(x: List[float] = Query(...), y: List[float] = Query(...)):
+    points = _sample_points(x, y)
+    area = sum((b - a) * (u + v) / 2 for (a, u), (b, v) in zip(points, points[1:]))
+    try:
+        result = float(area)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Integral exceeds the supported numeric range.")
+    return {"operation": "trapezoid", "count": len(x), "result": result}
+
+
+@router.get("/interpolate")
+def interpolate(at: float, x: List[float] = Query(...), y: List[float] = Query(...)):
+    points = _sample_points(x, y)
+    if not x[0] <= at <= x[-1]:
+        raise HTTPException(status_code=422, detail="Query point must lie within the sample range.")
+    right = next(i for i in range(1, len(x)) if at <= x[i])
+    a, u = points[right - 1]
+    b, v = points[right]
+    value = u + (Fraction(at) - a) * (v - u) / (b - a)
+    return {"operation": "interpolate", "count": len(x), "result": float(value)}
+
+
+def _shifted_exponentials(values):
+    if not 1 <= len(values) <= 1000 or any(not math.isfinite(v) for v in values):
+        raise HTTPException(status_code=422, detail="Provide 1–1000 finite values.")
+    peak = max(values)
+    return peak, [math.exp(v - peak) for v in values]
+
+
+@router.get("/softmax")
+def softmax(values: List[float] = Query(...)):
+    _, weights = _shifted_exponentials(values)
+    total = math.fsum(weights)
+    return {"operation": "softmax", "count": len(values), "result": [v / total for v in weights]}
+
+
+@router.get("/log-sum-exp")
+def log_sum_exp(values: List[float] = Query(...)):
+    peak, weights = _shifted_exponentials(values)
+    weights.remove(1.0)
+    result = peak + math.log1p(math.fsum(weights))
+    return {"operation": "log_sum_exp", "count": len(values), "result": _finite_result(result)}
