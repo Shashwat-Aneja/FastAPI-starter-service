@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -60,3 +61,21 @@ def convert_time(instant: str = Query(..., min_length=1, max_length=100), name: 
     except (ValueError, OverflowError, ZoneInfoNotFoundError):
         raise HTTPException(status_code=422, detail="Provide a supported offset-aware instant and IANA timezone.")
     return {"timezone": name, "current_time": result.isoformat()}
+
+
+_WALL = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
+
+
+def _as_utc(value):
+    try:
+        if not re.fullmatch(_WALL + r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", value):
+            raise ValueError
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        raise HTTPException(status_code=422, detail="Provide an ISO timestamp with seconds and a UTC offset.")
+
+
+@router.get("/elapsed")
+def elapsed(start: str, end: str):
+    """Measure elapsed time independently of local clock changes."""
+    return {"microseconds": _unix_microseconds(_as_utc(end)) - _unix_microseconds(_as_utc(start))}

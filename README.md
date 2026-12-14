@@ -149,3 +149,7 @@ Convert logits supplied as values to normalized probabilities in input order. Re
 ### GET `/math/log-sum-exp`
 
 Combine log weights supplied as values without exponentiating the largest value directly. Requires at least one weight and returns the natural log of the sum of exponentials. Repeat query keys for vector inputs. Maximum 1000 finite entries per vector. Invalid inputs return HTTP 422.
+
+### GET `/time/elapsed`
+
+Pass start and end as YYYY-MM-DDTHH:MM:SS with optional 1–6 fractional digits and Z or ±HH:MM. Returns signed end minus start in microseconds. Invalid or out-of-range inputs return HTTP 422.
