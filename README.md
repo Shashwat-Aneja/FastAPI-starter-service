@@ -153,3 +153,7 @@ Combine log weights supplied as values without exponentiating the largest value 
 ### GET `/time/elapsed`
 
 Pass start and end as YYYY-MM-DDTHH:MM:SS with optional 1–6 fractional digits and Z or ±HH:MM. Returns signed end minus start in microseconds. Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/time/epoch`
+
+Supply instant using the same timestamp format as /time/elapsed. The microseconds string preserves integers beyond JavaScript safe precision. Invalid or out-of-range inputs return HTTP 422.

@@ -79,3 +79,9 @@ def _as_utc(value):
 def elapsed(start: str, end: str):
     """Measure elapsed time independently of local clock changes."""
     return {"microseconds": _unix_microseconds(_as_utc(end)) - _unix_microseconds(_as_utc(start))}
+
+
+@router.get("/epoch")
+def epoch(instant: str):
+    """Encode an explicit instant without floating-point Unix time."""
+    return {"microseconds": str(_unix_microseconds(_as_utc(instant)))}
