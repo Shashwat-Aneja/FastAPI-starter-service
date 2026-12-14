@@ -165,3 +165,7 @@ Supply integer microseconds since 1970 UTC and optional IANA name (default UTC).
 ### GET `/time/resolve-local`
 
 Supply local (YYYY-MM-DDTHH:MM:SS with optional 1–6 fractional digits) and IANA name. For a repeated time, supply fold=0 for the earlier instant or fold=1 for the later. Nonexistent times are rejected. Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/time/shift`
+
+Supply instant as for /time/elapsed, signed integer microseconds and optional IANA name. Elapsed time is added in UTC before converting to the output zone. Invalid or out-of-range inputs return HTTP 422.

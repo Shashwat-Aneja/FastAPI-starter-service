@@ -130,3 +130,12 @@ def resolve_local(local: str, name: str = Query(..., min_length=1, max_length=10
     if (fold or "0") not in candidates:
         raise HTTPException(status_code=422, detail="Local time or selected fold does not exist.")
     return {"utc": candidates[fold or "0"].isoformat()}
+
+
+@router.get("/shift")
+def shift(instant: str, microseconds: str, name: str = Query("UTC", min_length=1, max_length=100)):
+    try:
+        shifted = _as_utc(instant) + _duration(microseconds)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Shifted instant outside supported range.")
+    return _zoned_result(shifted, name)
