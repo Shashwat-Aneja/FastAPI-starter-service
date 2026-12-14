@@ -85,3 +85,25 @@ def elapsed(start: str, end: str):
 def epoch(instant: str):
     """Encode an explicit instant without floating-point Unix time."""
     return {"microseconds": str(_unix_microseconds(_as_utc(instant)))}
+
+
+def _zoned_result(utc, name):
+    try:
+        return {"timezone": name, "instant": utc.astimezone(ZoneInfo(name)).isoformat()}
+    except (ZoneInfoNotFoundError, ValueError, OverflowError, OSError):
+        raise HTTPException(status_code=422, detail="Unsupported timezone or local timestamp.")
+
+
+def _duration(value):
+    if not re.fullmatch(r"-?[0-9]{1,18}", value):
+        raise HTTPException(status_code=422, detail="Provide integer microseconds with up to 18 digits.")
+    return timedelta(microseconds=int(value))
+
+
+@router.get("/from-epoch")
+def from_epoch(microseconds: str, name: str = Query("UTC", min_length=1, max_length=100)):
+    try:
+        utc = datetime(1970, 1, 1, tzinfo=timezone.utc) + _duration(microseconds)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Unix timestamp outside supported range.")
+    return _zoned_result(utc, name)

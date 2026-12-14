@@ -157,3 +157,7 @@ Pass start and end as YYYY-MM-DDTHH:MM:SS with optional 1–6 fractional digits 
 ### GET `/time/epoch`
 
 Supply instant using the same timestamp format as /time/elapsed. The microseconds string preserves integers beyond JavaScript safe precision. Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/time/from-epoch`
+
+Supply integer microseconds since 1970 UTC and optional IANA name (default UTC). Invalid or out-of-range inputs return HTTP 422.
