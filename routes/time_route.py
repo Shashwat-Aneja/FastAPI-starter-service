@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -60,3 +61,81 @@ def convert_time(instant: str = Query(..., min_length=1, max_length=100), name: 
     except (ValueError, OverflowError, ZoneInfoNotFoundError):
         raise HTTPException(status_code=422, detail="Provide a supported offset-aware instant and IANA timezone.")
     return {"timezone": name, "current_time": result.isoformat()}
+
+
+_WALL = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
+
+
+def _as_utc(value):
+    try:
+        if not re.fullmatch(_WALL + r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", value):
+            raise ValueError
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        raise HTTPException(status_code=422, detail="Provide an ISO timestamp with seconds and a UTC offset.")
+
+
+@router.get("/elapsed")
+def elapsed(start: str, end: str):
+    """Measure elapsed time independently of local clock changes."""
+    return {"microseconds": _unix_microseconds(_as_utc(end)) - _unix_microseconds(_as_utc(start))}
+
+
+@router.get("/epoch")
+def epoch(instant: str):
+    """Encode an explicit instant without floating-point Unix time."""
+    return {"microseconds": str(_unix_microseconds(_as_utc(instant)))}
+
+
+def _zoned_result(utc, name):
+    try:
+        return {"timezone": name, "instant": utc.astimezone(ZoneInfo(name)).isoformat()}
+    except (ZoneInfoNotFoundError, ValueError, OverflowError, OSError):
+        raise HTTPException(status_code=422, detail="Unsupported timezone or local timestamp.")
+
+
+def _duration(value):
+    if not re.fullmatch(r"-?[0-9]{1,18}", value):
+        raise HTTPException(status_code=422, detail="Provide integer microseconds with up to 18 digits.")
+    return timedelta(microseconds=int(value))
+
+
+@router.get("/from-epoch")
+def from_epoch(microseconds: str, name: str = Query("UTC", min_length=1, max_length=100)):
+    try:
+        utc = datetime(1970, 1, 1, tzinfo=timezone.utc) + _duration(microseconds)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Unix timestamp outside supported range.")
+    return _zoned_result(utc, name)
+
+
+@router.get("/resolve-local")
+def resolve_local(local: str, name: str = Query(..., min_length=1, max_length=100), fold: str = Query(None)):
+    """Validate both possible offsets by round-tripping through UTC."""
+    try:
+        if not re.fullmatch(_WALL, local) or fold not in (None, "0", "1"):
+            raise ValueError
+        wall = datetime.fromisoformat(local)
+        zone = ZoneInfo(name)
+        candidates = {}
+        for choice in (0, 1):
+            utc = wall.replace(tzinfo=zone, fold=choice).astimezone(timezone.utc)
+            back = utc.astimezone(zone)
+            if back.replace(tzinfo=None) == wall and back.fold == choice:
+                candidates[str(choice)] = utc
+    except (ValueError, ZoneInfoNotFoundError, OverflowError, OSError):
+        raise HTTPException(status_code=422, detail="Invalid local timestamp, timezone or fold.")
+    if len(candidates) > 1 and fold is None:
+        raise HTTPException(status_code=422, detail="Ambiguous local time. Select fold 0 or 1.")
+    if (fold or "0") not in candidates:
+        raise HTTPException(status_code=422, detail="Local time or selected fold does not exist.")
+    return {"utc": candidates[fold or "0"].isoformat()}
+
+
+@router.get("/shift")
+def shift(instant: str, microseconds: str, name: str = Query("UTC", min_length=1, max_length=100)):
+    try:
+        shifted = _as_utc(instant) + _duration(microseconds)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Shifted instant outside supported range.")
+    return _zoned_result(shifted, name)

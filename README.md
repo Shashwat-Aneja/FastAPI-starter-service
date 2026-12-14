@@ -149,3 +149,23 @@ Convert logits supplied as values to normalized probabilities in input order. Re
 ### GET `/math/log-sum-exp`
 
 Combine log weights supplied as values without exponentiating the largest value directly. Requires at least one weight and returns the natural log of the sum of exponentials. Repeat query keys for vector inputs. Maximum 1000 finite entries per vector. Invalid inputs return HTTP 422.
+
+### GET `/time/elapsed`
+
+Pass start and end as YYYY-MM-DDTHH:MM:SS with optional 1–6 fractional digits and Z or ±HH:MM. Returns signed end minus start in microseconds. Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/time/epoch`
+
+Supply instant using the same timestamp format as /time/elapsed. The microseconds string preserves integers beyond JavaScript safe precision. Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/time/from-epoch`
+
+Supply integer microseconds since 1970 UTC and optional IANA name (default UTC). Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/time/resolve-local`
+
+Supply local (YYYY-MM-DDTHH:MM:SS with optional 1–6 fractional digits) and IANA name. For a repeated time, supply fold=0 for the earlier instant or fold=1 for the later. Nonexistent times are rejected. Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/time/shift`
+
+Supply instant as for /time/elapsed, signed integer microseconds and optional IANA name. Elapsed time is added in UTC before converting to the output zone. Invalid or out-of-range inputs return HTTP 422.
