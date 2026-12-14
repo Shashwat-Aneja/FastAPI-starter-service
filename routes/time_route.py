@@ -107,3 +107,26 @@ def from_epoch(microseconds: str, name: str = Query("UTC", min_length=1, max_len
     except OverflowError:
         raise HTTPException(status_code=422, detail="Unix timestamp outside supported range.")
     return _zoned_result(utc, name)
+
+
+@router.get("/resolve-local")
+def resolve_local(local: str, name: str = Query(..., min_length=1, max_length=100), fold: str = Query(None)):
+    """Validate both possible offsets by round-tripping through UTC."""
+    try:
+        if not re.fullmatch(_WALL, local) or fold not in (None, "0", "1"):
+            raise ValueError
+        wall = datetime.fromisoformat(local)
+        zone = ZoneInfo(name)
+        candidates = {}
+        for choice in (0, 1):
+            utc = wall.replace(tzinfo=zone, fold=choice).astimezone(timezone.utc)
+            back = utc.astimezone(zone)
+            if back.replace(tzinfo=None) == wall and back.fold == choice:
+                candidates[str(choice)] = utc
+    except (ValueError, ZoneInfoNotFoundError, OverflowError, OSError):
+        raise HTTPException(status_code=422, detail="Invalid local timestamp, timezone or fold.")
+    if len(candidates) > 1 and fold is None:
+        raise HTTPException(status_code=422, detail="Ambiguous local time. Select fold 0 or 1.")
+    if (fold or "0") not in candidates:
+        raise HTTPException(status_code=422, detail="Local time or selected fold does not exist.")
+    return {"utc": candidates[fold or "0"].isoformat()}
