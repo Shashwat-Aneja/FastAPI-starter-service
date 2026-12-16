@@ -173,3 +173,7 @@ Supply instant as for /time/elapsed, signed integer microseconds and optional IA
 ### GET `/math/binary-metrics`
 
 Repeat actual and predicted for 1–1000 aligned binary labels (0 or 1). Returns TP, FP, TN, FN, accuracy, precision, recall and F1. Ratios with zero denominators are null. Invalid inputs return HTTP 422.
+
+### GET `/math/roc-auc`
+
+Repeat actual (0 or 1) and scores (finite, higher means more likely positive) for 2–1000 paired observations containing both classes. Tied positive-negative pairs receive half credit. Invalid inputs return HTTP 422.

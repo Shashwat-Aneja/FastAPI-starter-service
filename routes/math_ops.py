@@ -430,3 +430,18 @@ def binary_metrics(actual: List[str] = Query(...), predicted: List[str] = Query(
         "recall": tp / (tp + fn) if tp + fn else None,
         "f1": 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None,
     }
+
+
+@router.get("/roc-auc")
+def roc_auc(actual: List[str] = Query(...), scores: List[float] = Query(...)):
+    """Evaluate ranking quality via the Mann–Whitney rank statistic."""
+    truth = _binary_labels(actual)
+    if len(truth) != len(scores) or any(not math.isfinite(v) for v in scores):
+        raise HTTPException(status_code=422, detail="Supply one finite score per label.")
+    positives = sum(truth)
+    negatives = len(truth) - positives
+    if not positives or not negatives:
+        raise HTTPException(status_code=422, detail="ROC AUC requires both classes.")
+    rank_sum = sum(rank for rank, label in zip(_midranks(scores), truth) if label)
+    wins = rank_sum - positives * (positives + 1) / 2
+    return {"operation": "roc_auc", "count": len(truth), "result": wins / (positives * negatives)}
