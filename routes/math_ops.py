@@ -405,3 +405,43 @@ def log_sum_exp(values: List[float] = Query(...)):
     weights.remove(1.0)
     result = peak + math.log1p(math.fsum(weights))
     return {"operation": "log_sum_exp", "count": len(values), "result": _finite_result(result)}
+
+
+def _binary_labels(labels):
+    if not 1 <= len(labels) <= 1000 or any(v not in ("0", "1") for v in labels):
+        raise HTTPException(status_code=422, detail="Supply 1–1000 binary labels (0 or 1).")
+    return [int(v) for v in labels]
+
+
+@router.get("/binary-metrics")
+def binary_metrics(actual: List[str] = Query(...), predicted: List[str] = Query(...)):
+    """Compute a confusion matrix with explicit undefined ratios."""
+    truth, guesses = _binary_labels(actual), _binary_labels(predicted)
+    if len(truth) != len(guesses):
+        raise HTTPException(status_code=422, detail="Label vectors must be aligned.")
+    tp = sum(a * b for a, b in zip(truth, guesses))
+    fp, fn = sum(guesses) - tp, sum(truth) - tp
+    tn = len(truth) - tp - fp - fn
+    return {
+        "operation": "binary_metrics", "count": len(truth),
+        "tp": tp, "fp": fp, "tn": tn, "fn": fn,
+        "accuracy": (tp + tn) / len(truth),
+        "precision": tp / (tp + fp) if tp + fp else None,
+        "recall": tp / (tp + fn) if tp + fn else None,
+        "f1": 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None,
+    }
+
+
+@router.get("/roc-auc")
+def roc_auc(actual: List[str] = Query(...), scores: List[float] = Query(...)):
+    """Evaluate ranking quality via the Mann–Whitney rank statistic."""
+    truth = _binary_labels(actual)
+    if len(truth) != len(scores) or any(not math.isfinite(v) for v in scores):
+        raise HTTPException(status_code=422, detail="Supply one finite score per label.")
+    positives = sum(truth)
+    negatives = len(truth) - positives
+    if not positives or not negatives:
+        raise HTTPException(status_code=422, detail="ROC AUC requires both classes.")
+    rank_sum = sum(rank for rank, label in zip(_midranks(scores), truth) if label)
+    wins = rank_sum - positives * (positives + 1) / 2
+    return {"operation": "roc_auc", "count": len(truth), "result": wins / (positives * negatives)}
