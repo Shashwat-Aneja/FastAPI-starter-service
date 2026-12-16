@@ -169,3 +169,7 @@ Supply local (YYYY-MM-DDTHH:MM:SS with optional 1–6 fractional digits) and IAN
 ### GET `/time/shift`
 
 Supply instant as for /time/elapsed, signed integer microseconds and optional IANA name. Elapsed time is added in UTC before converting to the output zone. Invalid or out-of-range inputs return HTTP 422.
+
+### GET `/math/binary-metrics`
+
+Repeat actual and predicted for 1–1000 aligned binary labels (0 or 1). Returns TP, FP, TN, FN, accuracy, precision, recall and F1. Ratios with zero denominators are null. Invalid inputs return HTTP 422.
