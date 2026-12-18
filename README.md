@@ -181,3 +181,7 @@ Repeat actual (0 or 1) and scores (finite, higher means more likely positive) fo
 ### GET `/math/average-precision`
 
 Repeat actual (0 or 1) and scores for 1–1000 aligned observations with at least one positive. Higher scores rank first. Equal scores share a threshold. The result sums precision weighted by each recall increase without interpolation. Invalid inputs return HTTP 422.
+
+### GET `/math/brier-score`
+
+Repeat actual (0 or 1) and probabilities (positive-class probability from 0 to 1) for 1–1000 paired samples. Returns mean squared probability error on the binary 0–1 scale. Lower is better. Invalid inputs return HTTP 422.

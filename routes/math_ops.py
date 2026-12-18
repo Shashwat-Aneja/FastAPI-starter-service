@@ -467,3 +467,13 @@ def average_precision(actual: List[str] = Query(...), scores: List[float] = Quer
             group_hits = 0
     return {"operation": "average_precision", "count": len(truth),
             "result": math.fsum(contributions) / positives}
+
+
+@router.get("/brier-score")
+def brier_score(actual: List[str] = Query(...), probabilities: List[float] = Query(...)):
+    """Return the binary Brier score without thresholding probabilities."""
+    truth = _binary_labels(actual)
+    if len(truth) != len(probabilities) or any(not 0 <= p <= 1 for p in probabilities):
+        raise HTTPException(status_code=422, detail="Supply one probability in [0, 1] per label.")
+    error = math.fsum((label - p) ** 2 for label, p in zip(truth, probabilities))
+    return {"operation": "brier_score", "count": len(truth), "result": error / len(truth)}
