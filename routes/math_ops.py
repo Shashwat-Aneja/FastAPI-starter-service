@@ -445,3 +445,25 @@ def roc_auc(actual: List[str] = Query(...), scores: List[float] = Query(...)):
     rank_sum = sum(rank for rank, label in zip(_midranks(scores), truth) if label)
     wins = rank_sum - positives * (positives + 1) / 2
     return {"operation": "roc_auc", "count": len(truth), "result": wins / (positives * negatives)}
+
+
+@router.get("/average-precision")
+def average_precision(actual: List[str] = Query(...), scores: List[float] = Query(...)):
+    """Integrate threshold precision against recall increments, grouping ties."""
+    truth = _binary_labels(actual)
+    if len(truth) != len(scores) or any(not math.isfinite(v) for v in scores):
+        raise HTTPException(status_code=422, detail="Supply one finite score per label.")
+    positives = sum(truth)
+    if not positives:
+        raise HTTPException(status_code=422, detail="Average precision requires a positive label.")
+    ranked = sorted(zip(scores, truth), reverse=True)
+    hits = group_hits = 0
+    contributions = []
+    for seen, (score, label) in enumerate(ranked, start=1):
+        hits += label
+        group_hits += label
+        if seen == len(ranked) or ranked[seen][0] != score:
+            contributions.append(group_hits * hits / seen)
+            group_hits = 0
+    return {"operation": "average_precision", "count": len(truth),
+            "result": math.fsum(contributions) / positives}
