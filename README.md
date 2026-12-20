@@ -185,3 +185,7 @@ Repeat actual (0 or 1) and scores for 1–1000 aligned observations with at leas
 ### GET `/math/brier-score`
 
 Repeat actual (0 or 1) and probabilities (positive-class probability from 0 to 1) for 1–1000 paired samples. Returns mean squared probability error on the binary 0–1 scale. Lower is better. Invalid inputs return HTTP 422.
+
+### GET `/math/log-loss`
+
+Repeat actual (0 or 1) and probabilities for 1–1000 predictions. Returns mean negative log likelihood in nats. Assigning zero probability to the observed outcome gives an infinite loss and is rejected. Invalid inputs return HTTP 422.

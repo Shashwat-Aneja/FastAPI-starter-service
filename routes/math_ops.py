@@ -477,3 +477,19 @@ def brier_score(actual: List[str] = Query(...), probabilities: List[float] = Que
         raise HTTPException(status_code=422, detail="Supply one probability in [0, 1] per label.")
     error = math.fsum((label - p) ** 2 for label, p in zip(truth, probabilities))
     return {"operation": "brier_score", "count": len(truth), "result": error / len(truth)}
+
+
+def _probability_pairs(actual, probabilities):
+    truth = _binary_labels(actual)
+    if len(truth) != len(probabilities) or any(not 0 <= p <= 1 for p in probabilities):
+        raise HTTPException(status_code=422, detail="Supply one probability in [0, 1] per label.")
+    return list(zip(truth, probabilities))
+
+
+@router.get("/log-loss")
+def log_loss(actual: List[str] = Query(...), probabilities: List[float] = Query(...)):
+    pairs = _probability_pairs(actual, probabilities)
+    if any((a and p == 0) or (not a and p == 1) for a, p in pairs):
+        raise HTTPException(status_code=422, detail="Observed outcome has zero probability.")
+    loss = math.fsum(-math.log(p) if a else -math.log1p(-p) for a, p in pairs)
+    return {"count": len(pairs), "result": loss / len(pairs)}
