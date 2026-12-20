@@ -538,3 +538,13 @@ def threshold_curve(actual: List[str] = Query(...), scores: List[float] = Query(
                        "fn": positives - tp, "precision": tp / seen, "recall": tp / positives,
                        "false_positive_rate": fp / negatives})
     return {"points": points, "count": len(points)}
+
+
+@router.get("/matthews")
+def matthews(actual: List[str] = Query(...), predicted: List[str] = Query(...)):
+    counts = binary_metrics(actual, predicted)
+    tp, fp, tn, fn = (counts[key] for key in ("tp", "fp", "tn", "fn"))
+    scale = (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
+    if not scale:
+        raise HTTPException(status_code=422, detail="Matthews correlation requires nonconstant labels.")
+    return {"count": len(actual), "result": (tp * tn - fp * fn) / math.sqrt(scale)}

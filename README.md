@@ -197,3 +197,7 @@ Repeat actual and probabilities for 1–1000 binary predictions. Choose 1–100 
 ### GET `/math/threshold-curve`
 
 Repeat actual and finite scores for 1–1000 binary samples with both classes. Each point includes all scores at or above that threshold. Equal scores enter together in descending order. Invalid inputs return HTTP 422.
+
+### GET `/math/matthews`
+
+Repeat actual and predicted binary labels for 1–1000 paired predictions. Constant vectors are rejected because their correlation is undefined. Invalid inputs return HTTP 422.
