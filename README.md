@@ -185,3 +185,23 @@ Repeat actual (0 or 1) and scores for 1–1000 aligned observations with at leas
 ### GET `/math/brier-score`
 
 Repeat actual (0 or 1) and probabilities (positive-class probability from 0 to 1) for 1–1000 paired samples. Returns mean squared probability error on the binary 0–1 scale. Lower is better. Invalid inputs return HTTP 422.
+
+### GET `/math/log-loss`
+
+Repeat actual (0 or 1) and probabilities for 1–1000 predictions. Returns mean negative log likelihood in nats. Assigning zero probability to the observed outcome gives an infinite loss and is rejected. Invalid inputs return HTTP 422.
+
+### GET `/math/calibration`
+
+Repeat actual and probabilities for 1–1000 binary predictions. Choose 1–100 equal-width bins (default 10). Nonempty bins show the mean prediction and observed positive fraction. A boundary belongs to the higher bin and 1 belongs to the last bin. Invalid inputs return HTTP 422.
+
+### GET `/math/threshold-curve`
+
+Repeat actual and finite scores for 1–1000 binary samples with both classes. Each point includes all scores at or above that threshold. Equal scores enter together in descending order. Invalid inputs return HTTP 422.
+
+### GET `/math/matthews`
+
+Repeat actual and predicted binary labels for 1–1000 paired predictions. Constant vectors are rejected because their correlation is undefined. Invalid inputs return HTTP 422.
+
+### GET `/math/cohen-kappa`
+
+Repeat left and right for 1–1000 aligned category labels of up to 128 characters. Labels are compared exactly. Returns unweighted Cohen’s kappa. A single shared category has undefined kappa. Invalid inputs return HTTP 422.

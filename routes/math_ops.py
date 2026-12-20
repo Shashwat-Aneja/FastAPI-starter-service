@@ -477,3 +477,89 @@ def brier_score(actual: List[str] = Query(...), probabilities: List[float] = Que
         raise HTTPException(status_code=422, detail="Supply one probability in [0, 1] per label.")
     error = math.fsum((label - p) ** 2 for label, p in zip(truth, probabilities))
     return {"operation": "brier_score", "count": len(truth), "result": error / len(truth)}
+
+
+def _probability_pairs(actual, probabilities):
+    truth = _binary_labels(actual)
+    if len(truth) != len(probabilities) or any(not 0 <= p <= 1 for p in probabilities):
+        raise HTTPException(status_code=422, detail="Supply one probability in [0, 1] per label.")
+    return list(zip(truth, probabilities))
+
+
+@router.get("/log-loss")
+def log_loss(actual: List[str] = Query(...), probabilities: List[float] = Query(...)):
+    pairs = _probability_pairs(actual, probabilities)
+    if any((a and p == 0) or (not a and p == 1) for a, p in pairs):
+        raise HTTPException(status_code=422, detail="Observed outcome has zero probability.")
+    loss = math.fsum(-math.log(p) if a else -math.log1p(-p) for a, p in pairs)
+    return {"count": len(pairs), "result": loss / len(pairs)}
+
+
+@router.get("/calibration")
+def calibration(actual: List[str] = Query(...), probabilities: List[float] = Query(...),
+                bins: int = Query(10, ge=1, le=100)):
+    from bisect import bisect_right
+
+    pairs = _probability_pairs(actual, probabilities)
+    edges = [i / bins for i in range(1, bins)]
+    groups = [[] for _ in range(bins)]
+    for label, p in pairs:
+        groups[bisect_right(edges, p)].append((label, p))
+    rows = []
+    errors = []
+    for index, group in enumerate(groups):
+        if not group:
+            continue
+        count = len(group)
+        mean = math.fsum(p for _, p in group) / count
+        rate = sum(a for a, _ in group) / count
+        rows.append({"index": index, "count": count, "mean": mean, "rate": rate})
+        errors.append(count * abs(rate - mean))
+    return {"bins": rows, "error": math.fsum(errors) / len(pairs)}
+
+
+@router.get("/threshold-curve")
+def threshold_curve(actual: List[str] = Query(...), scores: List[float] = Query(...)):
+    truth = _binary_labels(actual)
+    positives = sum(truth)
+    negatives = len(truth) - positives
+    if (not positives or not negatives or len(scores) != len(truth)
+            or any(not math.isfinite(v) for v in scores)):
+        raise HTTPException(status_code=422, detail="Provide both classes and one finite score per label.")
+    ranked = sorted(zip(scores, truth), reverse=True)
+    points = []
+    tp = 0
+    for seen, (threshold, label) in enumerate(ranked, 1):
+        tp += label
+        if seen < len(ranked) and ranked[seen][0] == threshold:
+            continue
+        fp = seen - tp
+        points.append({"threshold": threshold, "tp": tp, "fp": fp, "tn": negatives - fp,
+                       "fn": positives - tp, "precision": tp / seen, "recall": tp / positives,
+                       "false_positive_rate": fp / negatives})
+    return {"points": points, "count": len(points)}
+
+
+@router.get("/matthews")
+def matthews(actual: List[str] = Query(...), predicted: List[str] = Query(...)):
+    counts = binary_metrics(actual, predicted)
+    tp, fp, tn, fn = (counts[key] for key in ("tp", "fp", "tn", "fn"))
+    scale = (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
+    if not scale:
+        raise HTTPException(status_code=422, detail="Matthews correlation requires nonconstant labels.")
+    return {"count": len(actual), "result": (tp * tn - fp * fn) / math.sqrt(scale)}
+
+
+@router.get("/cohen-kappa")
+def cohen_kappa(left: List[str] = Query(...), right: List[str] = Query(...)):
+    from collections import Counter
+
+    n = len(left)
+    if not 1 <= n <= 1000 or n != len(right) or any(len(v) > 128 or not v.strip() for v in left + right):
+        raise HTTPException(status_code=422, detail="Provide paired nonblank categories up to 128 characters.")
+    first, second = Counter(left), Counter(right)
+    expected = sum(count * second[label] for label, count in first.items())
+    if expected == n * n:
+        raise HTTPException(status_code=422, detail="Expected agreement is one.")
+    observed = sum(a == b for a, b in zip(left, right))
+    return {"count": n, "result": (n * observed - expected) / (n * n - expected)}
