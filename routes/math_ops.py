@@ -516,3 +516,25 @@ def calibration(actual: List[str] = Query(...), probabilities: List[float] = Que
         rows.append({"index": index, "count": count, "mean": mean, "rate": rate})
         errors.append(count * abs(rate - mean))
     return {"bins": rows, "error": math.fsum(errors) / len(pairs)}
+
+
+@router.get("/threshold-curve")
+def threshold_curve(actual: List[str] = Query(...), scores: List[float] = Query(...)):
+    truth = _binary_labels(actual)
+    positives = sum(truth)
+    negatives = len(truth) - positives
+    if (not positives or not negatives or len(scores) != len(truth)
+            or any(not math.isfinite(v) for v in scores)):
+        raise HTTPException(status_code=422, detail="Provide both classes and one finite score per label.")
+    ranked = sorted(zip(scores, truth), reverse=True)
+    points = []
+    tp = 0
+    for seen, (threshold, label) in enumerate(ranked, 1):
+        tp += label
+        if seen < len(ranked) and ranked[seen][0] == threshold:
+            continue
+        fp = seen - tp
+        points.append({"threshold": threshold, "tp": tp, "fp": fp, "tn": negatives - fp,
+                       "fn": positives - tp, "precision": tp / seen, "recall": tp / positives,
+                       "false_positive_rate": fp / negatives})
+    return {"points": points, "count": len(points)}
