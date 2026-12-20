@@ -201,3 +201,7 @@ Repeat actual and finite scores for 1–1000 binary samples with both classes. E
 ### GET `/math/matthews`
 
 Repeat actual and predicted binary labels for 1–1000 paired predictions. Constant vectors are rejected because their correlation is undefined. Invalid inputs return HTTP 422.
+
+### GET `/math/cohen-kappa`
+
+Repeat left and right for 1–1000 aligned category labels of up to 128 characters. Labels are compared exactly. Returns unweighted Cohen’s kappa. A single shared category has undefined kappa. Invalid inputs return HTTP 422.

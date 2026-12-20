@@ -548,3 +548,18 @@ def matthews(actual: List[str] = Query(...), predicted: List[str] = Query(...)):
     if not scale:
         raise HTTPException(status_code=422, detail="Matthews correlation requires nonconstant labels.")
     return {"count": len(actual), "result": (tp * tn - fp * fn) / math.sqrt(scale)}
+
+
+@router.get("/cohen-kappa")
+def cohen_kappa(left: List[str] = Query(...), right: List[str] = Query(...)):
+    from collections import Counter
+
+    n = len(left)
+    if not 1 <= n <= 1000 or n != len(right) or any(len(v) > 128 or not v.strip() for v in left + right):
+        raise HTTPException(status_code=422, detail="Provide paired nonblank categories up to 128 characters.")
+    first, second = Counter(left), Counter(right)
+    expected = sum(count * second[label] for label, count in first.items())
+    if expected == n * n:
+        raise HTTPException(status_code=422, detail="Expected agreement is one.")
+    observed = sum(a == b for a, b in zip(left, right))
+    return {"count": n, "result": (n * observed - expected) / (n * n - expected)}
