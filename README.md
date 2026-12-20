@@ -189,3 +189,7 @@ Repeat actual (0 or 1) and probabilities (positive-class probability from 0 to 1
 ### GET `/math/log-loss`
 
 Repeat actual (0 or 1) and probabilities for 1–1000 predictions. Returns mean negative log likelihood in nats. Assigning zero probability to the observed outcome gives an infinite loss and is rejected. Invalid inputs return HTTP 422.
+
+### GET `/math/calibration`
+
+Repeat actual and probabilities for 1–1000 binary predictions. Choose 1–100 equal-width bins (default 10). Nonempty bins show the mean prediction and observed positive fraction. A boundary belongs to the higher bin and 1 belongs to the last bin. Invalid inputs return HTTP 422.

@@ -493,3 +493,26 @@ def log_loss(actual: List[str] = Query(...), probabilities: List[float] = Query(
         raise HTTPException(status_code=422, detail="Observed outcome has zero probability.")
     loss = math.fsum(-math.log(p) if a else -math.log1p(-p) for a, p in pairs)
     return {"count": len(pairs), "result": loss / len(pairs)}
+
+
+@router.get("/calibration")
+def calibration(actual: List[str] = Query(...), probabilities: List[float] = Query(...),
+                bins: int = Query(10, ge=1, le=100)):
+    from bisect import bisect_right
+
+    pairs = _probability_pairs(actual, probabilities)
+    edges = [i / bins for i in range(1, bins)]
+    groups = [[] for _ in range(bins)]
+    for label, p in pairs:
+        groups[bisect_right(edges, p)].append((label, p))
+    rows = []
+    errors = []
+    for index, group in enumerate(groups):
+        if not group:
+            continue
+        count = len(group)
+        mean = math.fsum(p for _, p in group) / count
+        rate = sum(a for a, _ in group) / count
+        rows.append({"index": index, "count": count, "mean": mean, "rate": rate})
+        errors.append(count * abs(rate - mean))
+    return {"bins": rows, "error": math.fsum(errors) / len(pairs)}
