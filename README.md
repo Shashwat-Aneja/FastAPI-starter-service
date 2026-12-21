@@ -205,3 +205,7 @@ Repeat actual and predicted binary labels for 1–1000 paired predictions. Const
 ### GET `/math/cohen-kappa`
 
 Repeat left and right for 1–1000 aligned category labels of up to 128 characters. Labels are compared exactly. Returns unweighted Cohen’s kappa. A single shared category has undefined kappa. Invalid inputs return HTTP 422.
+
+### Binary classification cutoff
+
+`GET /math/best-f1?actual=1&actual=0&scores=0.9&scores=0.3` selects 0.9 with F1 of 1. Supply both classes and paired finite validation scores. Scores at or above the cutoff predict positive. Ties favor the highest cutoff. Evaluate on separate held-out data.
