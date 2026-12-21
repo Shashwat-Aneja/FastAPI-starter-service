@@ -563,3 +563,17 @@ def cohen_kappa(left: List[str] = Query(...), right: List[str] = Query(...)):
         raise HTTPException(status_code=422, detail="Expected agreement is one.")
     observed = sum(a == b for a, b in zip(left, right))
     return {"count": n, "result": (n * observed - expected) / (n * n - expected)}
+
+
+@router.get("/best-f1")
+def best_f1(actual: List[str] = Query(...), scores: List[float] = Query(...)):
+    """Maximize F1 over observed thresholds, preferring the highest on ties."""
+    points = threshold_curve(actual, scores)["points"]
+
+    def f1(point):
+        hits = 2 * point["tp"]
+        return hits / (hits + point["fp"] + point["fn"])
+
+    # The curve visits thresholds in descending order, grouping equal scores.
+    best = max(points, key=f1)
+    return {**best, "f1": f1(best), "count": len(actual)}
