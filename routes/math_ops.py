@@ -650,3 +650,17 @@ def mase(actual: List[float] = Query(...), predicted: List[float] = Query(...), 
         raise HTTPException(status_code=422, detail="Training scale is zero.")
     error = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
     return {"result": _forecast_result(error / scale), "count": len(a)}
+
+
+@router.get("/directional-accuracy")
+def directional_accuracy(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Fraction of consecutive changes with matching signs, counting flat as a separate direction."""
+    a, b = _forecast_vectors(actual, predicted)
+    if len(a) < 2:
+        raise HTTPException(status_code=422, detail="At least two observations are required.")
+
+    def directions(series):
+        return [(y > x) - (y < x) for x, y in zip(series, series[1:])]
+
+    matches = sum(x == y for x, y in zip(directions(a), directions(b)))
+    return {"result": matches / (len(a) - 1), "comparisons": len(a) - 1}

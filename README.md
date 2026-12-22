@@ -219,3 +219,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/huber-loss` · Mean Huber loss with positive delta, default 1. Inputs: actual, predicted, delta.
 - `GET /math/interval-coverage` · Inclusive coverage fraction and mean interval width. Inputs: actual, lower, upper.
 - `GET /math/mase` · Mean absolute scaled error against training history with seasonal lag, default 1. Inputs: actual, predicted, history, lag.
+- `GET /math/directional-accuracy` · Fraction of consecutive changes with matching signs, counting flat as a separate direction. Inputs: actual, predicted.
