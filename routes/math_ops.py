@@ -636,3 +636,17 @@ def interval_coverage(actual: List[float] = Query(...), lower: List[float] = Que
     hits = sum(lo <= x <= hi for x, lo, hi in zip(a, lows, highs))
     width = sum(hi - lo for lo, hi in zip(lows, highs))
     return {"coverage": hits / len(a), "mean_width": _forecast_result(width / len(a)), "count": len(a)}
+
+
+@router.get("/mase")
+def mase(actual: List[float] = Query(...), predicted: List[float] = Query(...), history: List[float] = Query(...), lag: int = 1):
+    """Mean absolute scaled error against training history with seasonal lag, default 1."""
+    a, b = _forecast_vectors(actual, predicted)
+    series, = _forecast_vectors(history)
+    if not 1 <= lag < len(series):
+        raise HTTPException(status_code=422, detail="Lag must be positive and shorter than history.")
+    scale = sum(abs(x - y) for x, y in zip(series, series[lag:])) / (len(series) - lag)
+    if not scale:
+        raise HTTPException(status_code=422, detail="Training scale is zero.")
+    error = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+    return {"result": _forecast_result(error / scale), "count": len(a)}
