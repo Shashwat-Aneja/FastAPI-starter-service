@@ -577,3 +577,90 @@ def best_f1(actual: List[str] = Query(...), scores: List[float] = Query(...)):
     # The curve visits thresholds in descending order, grouping equal scores.
     best = max(points, key=f1)
     return {**best, "f1": f1(best), "count": len(actual)}
+
+
+def _forecast_vectors(*vectors):
+    n = len(vectors[0])
+    if not 1 <= n <= 1000 or any(len(v) != n or not all(map(math.isfinite, v)) for v in vectors):
+        raise HTTPException(status_code=422, detail="Supply aligned vectors of 1–1000 finite values.")
+    return [[Fraction(x) for x in v] for v in vectors]
+
+
+def _forecast_result(value):
+    try:
+        return _finite_result(float(value))
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Forecast metric exceeds the numeric range.")
+
+
+@router.get("/pinball-loss")
+def pinball_loss(actual: List[float] = Query(...), predicted: List[float] = Query(...), q: float = 0.5):
+    """Mean quantile loss for 0 < q < 1, default 0.5."""
+    a, b = _forecast_vectors(actual, predicted)
+    if not 0 < q < 1:
+        raise HTTPException(status_code=422, detail="q must lie strictly between zero and one.")
+    weight = Fraction(q)
+    loss = sum((x - y) * (weight if x >= y else weight - 1) for x, y in zip(a, b))
+    return {"result": _forecast_result(loss / len(a)), "count": len(a)}
+
+
+@router.get("/percentage-errors")
+def percentage_errors(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """WAPE is null for all-zero actuals. SMAPE uses zero for paired zeros. Both are percentages."""
+    a, b = _forecast_vectors(actual, predicted)
+    total = sum(map(abs, a))
+    error = sum(abs(x - y) for x, y in zip(a, b))
+    symmetric = sum(abs(x - y) / (abs(x) + abs(y)) for x, y in zip(a, b) if x or y)
+    return {"wape": _forecast_result(100 * error / total) if total else None,
+            "smape": _forecast_result(200 * symmetric / len(a)), "count": len(a)}
+
+
+@router.get("/huber-loss")
+def huber_loss(actual: List[float] = Query(...), predicted: List[float] = Query(...), delta: float = 1.0):
+    """Mean Huber loss with positive delta, default 1."""
+    a, b = _forecast_vectors(actual, predicted)
+    if not math.isfinite(delta) or delta <= 0:
+        raise HTTPException(status_code=422, detail="delta must be positive and finite.")
+    limit = Fraction(delta)
+    errors = (abs(x - y) for x, y in zip(a, b))
+    loss = sum(e * e / 2 if e <= limit else limit * (e - limit / 2) for e in errors)
+    return {"result": _forecast_result(loss / len(a)), "count": len(a)}
+
+
+@router.get("/interval-coverage")
+def interval_coverage(actual: List[float] = Query(...), lower: List[float] = Query(...), upper: List[float] = Query(...)):
+    """Inclusive coverage fraction and mean interval width."""
+    a, lows, highs = _forecast_vectors(actual, lower, upper)
+    if any(lo > hi for lo, hi in zip(lows, highs)):
+        raise HTTPException(status_code=422, detail="Lower bounds must not exceed upper bounds.")
+    hits = sum(lo <= x <= hi for x, lo, hi in zip(a, lows, highs))
+    width = sum(hi - lo for lo, hi in zip(lows, highs))
+    return {"coverage": hits / len(a), "mean_width": _forecast_result(width / len(a)), "count": len(a)}
+
+
+@router.get("/mase")
+def mase(actual: List[float] = Query(...), predicted: List[float] = Query(...), history: List[float] = Query(...), lag: int = 1):
+    """Mean absolute scaled error against training history with seasonal lag, default 1."""
+    a, b = _forecast_vectors(actual, predicted)
+    series, = _forecast_vectors(history)
+    if not 1 <= lag < len(series):
+        raise HTTPException(status_code=422, detail="Lag must be positive and shorter than history.")
+    scale = sum(abs(x - y) for x, y in zip(series, series[lag:])) / (len(series) - lag)
+    if not scale:
+        raise HTTPException(status_code=422, detail="Training scale is zero.")
+    error = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+    return {"result": _forecast_result(error / scale), "count": len(a)}
+
+
+@router.get("/directional-accuracy")
+def directional_accuracy(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Fraction of consecutive changes with matching signs, counting flat as a separate direction."""
+    a, b = _forecast_vectors(actual, predicted)
+    if len(a) < 2:
+        raise HTTPException(status_code=422, detail="At least two observations are required.")
+
+    def directions(series):
+        return [(y > x) - (y < x) for x, y in zip(series, series[1:])]
+
+    matches = sum(x == y for x, y in zip(directions(a), directions(b)))
+    return {"result": matches / (len(a) - 1), "comparisons": len(a) - 1}

@@ -209,3 +209,14 @@ Repeat left and right for 1–1000 aligned category labels of up to 128 characte
 ### Binary classification cutoff
 
 `GET /math/best-f1?actual=1&actual=0&scores=0.9&scores=0.3` selects 0.9 with F1 of 1. Supply both classes and paired finite validation scores. Scores at or above the cutoff predict positive. Ties favor the highest cutoff. Evaluate on separate held-out data.
+
+### Forecast evaluation
+
+Use repeated query parameters for aligned finite vectors of 1–1000 observations.
+
+- `GET /math/pinball-loss` · Mean quantile loss for 0 < q < 1, default 0.5. Inputs: actual, predicted, q.
+- `GET /math/percentage-errors` · WAPE is null for all-zero actuals. SMAPE uses zero for paired zeros. Both are percentages. Inputs: actual, predicted.
+- `GET /math/huber-loss` · Mean Huber loss with positive delta, default 1. Inputs: actual, predicted, delta.
+- `GET /math/interval-coverage` · Inclusive coverage fraction and mean interval width. Inputs: actual, lower, upper.
+- `GET /math/mase` · Mean absolute scaled error against training history with seasonal lag, default 1. Inputs: actual, predicted, history, lag.
+- `GET /math/directional-accuracy` · Fraction of consecutive changes with matching signs, counting flat as a separate direction. Inputs: actual, predicted.
