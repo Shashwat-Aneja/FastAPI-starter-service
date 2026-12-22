@@ -625,3 +625,14 @@ def huber_loss(actual: List[float] = Query(...), predicted: List[float] = Query(
     errors = (abs(x - y) for x, y in zip(a, b))
     loss = sum(e * e / 2 if e <= limit else limit * (e - limit / 2) for e in errors)
     return {"result": _forecast_result(loss / len(a)), "count": len(a)}
+
+
+@router.get("/interval-coverage")
+def interval_coverage(actual: List[float] = Query(...), lower: List[float] = Query(...), upper: List[float] = Query(...)):
+    """Inclusive coverage fraction and mean interval width."""
+    a, lows, highs = _forecast_vectors(actual, lower, upper)
+    if any(lo > hi for lo, hi in zip(lows, highs)):
+        raise HTTPException(status_code=422, detail="Lower bounds must not exceed upper bounds.")
+    hits = sum(lo <= x <= hi for x, lo, hi in zip(a, lows, highs))
+    width = sum(hi - lo for lo, hi in zip(lows, highs))
+    return {"coverage": hits / len(a), "mean_width": _forecast_result(width / len(a)), "count": len(a)}

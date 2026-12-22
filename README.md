@@ -217,3 +217,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/pinball-loss` · Mean quantile loss for 0 < q < 1, default 0.5. Inputs: actual, predicted, q.
 - `GET /math/percentage-errors` · WAPE is null for all-zero actuals. SMAPE uses zero for paired zeros. Both are percentages. Inputs: actual, predicted.
 - `GET /math/huber-loss` · Mean Huber loss with positive delta, default 1. Inputs: actual, predicted, delta.
+- `GET /math/interval-coverage` · Inclusive coverage fraction and mean interval width. Inputs: actual, lower, upper.
