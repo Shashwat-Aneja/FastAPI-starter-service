@@ -613,3 +613,15 @@ def percentage_errors(actual: List[float] = Query(...), predicted: List[float] =
     symmetric = sum(abs(x - y) / (abs(x) + abs(y)) for x, y in zip(a, b) if x or y)
     return {"wape": _forecast_result(100 * error / total) if total else None,
             "smape": _forecast_result(200 * symmetric / len(a)), "count": len(a)}
+
+
+@router.get("/huber-loss")
+def huber_loss(actual: List[float] = Query(...), predicted: List[float] = Query(...), delta: float = 1.0):
+    """Mean Huber loss with positive delta, default 1."""
+    a, b = _forecast_vectors(actual, predicted)
+    if not math.isfinite(delta) or delta <= 0:
+        raise HTTPException(status_code=422, detail="delta must be positive and finite.")
+    limit = Fraction(delta)
+    errors = (abs(x - y) for x, y in zip(a, b))
+    loss = sum(e * e / 2 if e <= limit else limit * (e - limit / 2) for e in errors)
+    return {"result": _forecast_result(loss / len(a)), "count": len(a)}
