@@ -209,3 +209,9 @@ Repeat left and right for 1–1000 aligned category labels of up to 128 characte
 ### Binary classification cutoff
 
 `GET /math/best-f1?actual=1&actual=0&scores=0.9&scores=0.3` selects 0.9 with F1 of 1. Supply both classes and paired finite validation scores. Scores at or above the cutoff predict positive. Ties favor the highest cutoff. Evaluate on separate held-out data.
+
+### Forecast evaluation
+
+Use repeated query parameters for aligned finite vectors of 1–1000 observations.
+
+- `GET /math/pinball-loss` · Mean quantile loss for 0 < q < 1, default 0.5. Inputs: actual, predicted, q.

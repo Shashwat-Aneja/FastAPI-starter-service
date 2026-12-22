@@ -577,3 +577,28 @@ def best_f1(actual: List[str] = Query(...), scores: List[float] = Query(...)):
     # The curve visits thresholds in descending order, grouping equal scores.
     best = max(points, key=f1)
     return {**best, "f1": f1(best), "count": len(actual)}
+
+
+def _forecast_vectors(*vectors):
+    n = len(vectors[0])
+    if not 1 <= n <= 1000 or any(len(v) != n or not all(map(math.isfinite, v)) for v in vectors):
+        raise HTTPException(status_code=422, detail="Supply aligned vectors of 1–1000 finite values.")
+    return [[Fraction(x) for x in v] for v in vectors]
+
+
+def _forecast_result(value):
+    try:
+        return _finite_result(float(value))
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Forecast metric exceeds the numeric range.")
+
+
+@router.get("/pinball-loss")
+def pinball_loss(actual: List[float] = Query(...), predicted: List[float] = Query(...), q: float = 0.5):
+    """Mean quantile loss for 0 < q < 1, default 0.5."""
+    a, b = _forecast_vectors(actual, predicted)
+    if not 0 < q < 1:
+        raise HTTPException(status_code=422, detail="q must lie strictly between zero and one.")
+    weight = Fraction(q)
+    loss = sum((x - y) * (weight if x >= y else weight - 1) for x, y in zip(a, b))
+    return {"result": _forecast_result(loss / len(a)), "count": len(a)}
