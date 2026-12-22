@@ -215,3 +215,4 @@ Repeat left and right for 1–1000 aligned category labels of up to 128 characte
 Use repeated query parameters for aligned finite vectors of 1–1000 observations.
 
 - `GET /math/pinball-loss` · Mean quantile loss for 0 < q < 1, default 0.5. Inputs: actual, predicted, q.
+- `GET /math/percentage-errors` · WAPE is null for all-zero actuals. SMAPE uses zero for paired zeros. Both are percentages. Inputs: actual, predicted.

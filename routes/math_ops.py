@@ -602,3 +602,14 @@ def pinball_loss(actual: List[float] = Query(...), predicted: List[float] = Quer
     weight = Fraction(q)
     loss = sum((x - y) * (weight if x >= y else weight - 1) for x, y in zip(a, b))
     return {"result": _forecast_result(loss / len(a)), "count": len(a)}
+
+
+@router.get("/percentage-errors")
+def percentage_errors(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """WAPE is null for all-zero actuals. SMAPE uses zero for paired zeros. Both are percentages."""
+    a, b = _forecast_vectors(actual, predicted)
+    total = sum(map(abs, a))
+    error = sum(abs(x - y) for x, y in zip(a, b))
+    symmetric = sum(abs(x - y) / (abs(x) + abs(y)) for x, y in zip(a, b) if x or y)
+    return {"wape": _forecast_result(100 * error / total) if total else None,
+            "smape": _forecast_result(200 * symmetric / len(a)), "count": len(a)}
