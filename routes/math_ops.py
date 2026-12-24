@@ -664,3 +664,15 @@ def directional_accuracy(actual: List[float] = Query(...), predicted: List[float
 
     matches = sum(x == y for x, y in zip(directions(a), directions(b)))
     return {"result": matches / (len(a) - 1), "comparisons": len(a) - 1}
+
+
+@router.get("/interval-score")
+def interval_score(actual: List[float] = Query(...), lower: List[float] = Query(...), upper: List[float] = Query(...), alpha: float = 0.1):
+    """Mean interval score with miscoverage alpha in (0,1), default 0.1."""
+    a, lows, highs = _forecast_vectors(actual, lower, upper)
+    if not 0 < alpha < 1 or any(lo > hi for lo, hi in zip(lows, highs)):
+        raise HTTPException(status_code=422, detail="Require ordered bounds and 0 < alpha < 1.")
+    penalty = 2 / Fraction(alpha)
+    score = sum(hi - lo + penalty * max(lo - x, x - hi, 0)
+                for x, lo, hi in zip(a, lows, highs))
+    return {"result": _forecast_result(score / len(a)), "count": len(a)}
