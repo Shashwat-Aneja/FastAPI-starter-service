@@ -686,3 +686,13 @@ def forecast_bias(actual: List[float] = Query(...), predicted: List[float] = Que
     return {"result": _forecast_result(sum(errors) / len(a)),
             "over": sum(e > 0 for e in errors), "under": sum(e < 0 for e in errors),
             "exact": errors.count(0)}
+
+
+@router.get("/median-absolute-error")
+def median_absolute_error(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Median absolute prediction error with midpoint for even samples."""
+    a, b = _forecast_vectors(actual, predicted)
+    errors = sorted(abs(y - x) for x, y in zip(a, b))
+    n = len(errors)
+    median = (errors[(n - 1) // 2] + errors[n // 2]) / 2
+    return {"result": _forecast_result(median), "count": n}
