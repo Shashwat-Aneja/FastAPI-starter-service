@@ -664,3 +664,50 @@ def directional_accuracy(actual: List[float] = Query(...), predicted: List[float
 
     matches = sum(x == y for x, y in zip(directions(a), directions(b)))
     return {"result": matches / (len(a) - 1), "comparisons": len(a) - 1}
+
+
+@router.get("/interval-score")
+def interval_score(actual: List[float] = Query(...), lower: List[float] = Query(...), upper: List[float] = Query(...), alpha: float = 0.1):
+    """Mean interval score with miscoverage alpha in (0,1), default 0.1."""
+    a, lows, highs = _forecast_vectors(actual, lower, upper)
+    if not 0 < alpha < 1 or any(lo > hi for lo, hi in zip(lows, highs)):
+        raise HTTPException(status_code=422, detail="Require ordered bounds and 0 < alpha < 1.")
+    penalty = 2 / Fraction(alpha)
+    score = sum(hi - lo + penalty * max(lo - x, x - hi, 0)
+                for x, lo, hi in zip(a, lows, highs))
+    return {"result": _forecast_result(score / len(a)), "count": len(a)}
+
+
+@router.get("/forecast-bias")
+def forecast_bias(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Mean predicted minus actual with over, under and exact counts."""
+    a, b = _forecast_vectors(actual, predicted)
+    errors = [y - x for x, y in zip(a, b)]
+    return {"result": _forecast_result(sum(errors) / len(a)),
+            "over": sum(e > 0 for e in errors), "under": sum(e < 0 for e in errors),
+            "exact": errors.count(0)}
+
+
+@router.get("/median-absolute-error")
+def median_absolute_error(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Median absolute prediction error with midpoint for even samples."""
+    a, b = _forecast_vectors(actual, predicted)
+    errors = sorted(abs(y - x) for x, y in zip(a, b))
+    n = len(errors)
+    median = (errors[(n - 1) // 2] + errors[n // 2]) / 2
+    return {"result": _forecast_result(median), "count": n}
+
+
+@router.get("/concordance")
+def concordance(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Lin concordance using population moments. Equal constant series are undefined."""
+    a, b = _forecast_vectors(actual, predicted)
+    n = len(a)
+    if n < 2:
+        raise HTTPException(status_code=422, detail="Provide at least two pairs.")
+    ma, mb = sum(a) / n, sum(b) / n
+    spread = sum((x - ma)**2 + (y - mb)**2 for x, y in zip(a, b)) + n * (ma - mb)**2
+    if not spread:
+        raise HTTPException(status_code=422, detail="Equal constant series have no variation.")
+    cross = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    return {"result": _forecast_result(2 * cross / spread), "count": n}
