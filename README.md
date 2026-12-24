@@ -221,3 +221,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/mase` · Mean absolute scaled error against training history with seasonal lag, default 1. Inputs: actual, predicted, history, lag.
 - `GET /math/directional-accuracy` · Fraction of consecutive changes with matching signs, counting flat as a separate direction. Inputs: actual, predicted.
 - `GET /math/interval-score` · Mean interval score with miscoverage alpha in (0,1), default 0.1. Inputs: actual, lower, upper, alpha.
+- `GET /math/forecast-bias` · Mean predicted minus actual with over, under and exact counts. Inputs: actual, predicted.

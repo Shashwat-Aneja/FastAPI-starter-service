@@ -676,3 +676,13 @@ def interval_score(actual: List[float] = Query(...), lower: List[float] = Query(
     score = sum(hi - lo + penalty * max(lo - x, x - hi, 0)
                 for x, lo, hi in zip(a, lows, highs))
     return {"result": _forecast_result(score / len(a)), "count": len(a)}
+
+
+@router.get("/forecast-bias")
+def forecast_bias(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Mean predicted minus actual with over, under and exact counts."""
+    a, b = _forecast_vectors(actual, predicted)
+    errors = [y - x for x, y in zip(a, b)]
+    return {"result": _forecast_result(sum(errors) / len(a)),
+            "over": sum(e > 0 for e in errors), "under": sum(e < 0 for e in errors),
+            "exact": errors.count(0)}
