@@ -696,3 +696,18 @@ def median_absolute_error(actual: List[float] = Query(...), predicted: List[floa
     n = len(errors)
     median = (errors[(n - 1) // 2] + errors[n // 2]) / 2
     return {"result": _forecast_result(median), "count": n}
+
+
+@router.get("/concordance")
+def concordance(actual: List[float] = Query(...), predicted: List[float] = Query(...)):
+    """Lin concordance using population moments. Equal constant series are undefined."""
+    a, b = _forecast_vectors(actual, predicted)
+    n = len(a)
+    if n < 2:
+        raise HTTPException(status_code=422, detail="Provide at least two pairs.")
+    ma, mb = sum(a) / n, sum(b) / n
+    spread = sum((x - ma)**2 + (y - mb)**2 for x, y in zip(a, b)) + n * (ma - mb)**2
+    if not spread:
+        raise HTTPException(status_code=422, detail="Equal constant series have no variation.")
+    cross = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    return {"result": _forecast_result(2 * cross / spread), "count": n}
