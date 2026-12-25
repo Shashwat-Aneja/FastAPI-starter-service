@@ -788,3 +788,17 @@ def max_drawdown(values: List[float] = Query(...)):
         if drop > worst:
             worst, start, end = drop, peak, i
     return {"result": float(worst), "peak": start, "trough": end}
+
+
+@router.get("/detrend")
+def detrend(values: List[float] = Query(...)):
+    """Return least-squares residuals and slope per step for two or more observations."""
+    data, = _forecast_vectors(values)
+    n = len(data)
+    if n < 2:
+        raise HTTPException(status_code=422, detail="Supply two or more samples.")
+    center = Fraction(n - 1, 2)
+    mean = sum(data) / n
+    slope = sum((i - center) * x for i, x in enumerate(data)) / Fraction(n * (n*n - 1), 12)
+    residuals = [_forecast_result(x - mean - slope * (i - center)) for i, x in enumerate(data)]
+    return {"result": residuals, "slope": _forecast_result(slope)}
