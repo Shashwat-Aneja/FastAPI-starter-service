@@ -711,3 +711,94 @@ def concordance(actual: List[float] = Query(...), predicted: List[float] = Query
         raise HTTPException(status_code=422, detail="Equal constant series have no variation.")
     cross = sum((x - ma) * (y - mb) for x, y in zip(a, b))
     return {"result": _forecast_result(2 * cross / spread), "count": n}
+
+
+@router.get("/rolling-center")
+def rolling_center(values: List[float] = Query(...), window: int = 2):
+    """Return complete trailing windows only. Window defaults to two."""
+    from bisect import bisect_left, insort
+
+    data, = _forecast_vectors(values)
+    if not 1 <= window <= len(data):
+        raise HTTPException(status_code=422, detail="Window must fit the series.")
+    ordered, means, medians = [], [], []
+    total = Fraction()
+    for i, value in enumerate(data):
+        if i >= window:
+            expired = data[i - window]
+            ordered.pop(bisect_left(ordered, expired))
+            total -= expired
+        insort(ordered, value)
+        total += value
+        if len(ordered) == window:
+            means.append(float(total / window))
+            medians.append(float((ordered[(window - 1) // 2] + ordered[window // 2]) / 2))
+    return {"means": means, "medians": medians}
+
+
+@router.get("/seasonal-difference")
+def seasonal_difference(values: List[float] = Query(...), lag: int = 1):
+    """Subtract the observation lag steps earlier. Lag defaults to one."""
+    data, = _forecast_vectors(values)
+    if not 1 <= lag < len(data):
+        raise HTTPException(status_code=422, detail="Require a positive lag shorter than the series.")
+    return {"result": [_forecast_result(b - a) for a, b in zip(data, data[lag:])]}
+
+
+@router.get("/autocorrelation")
+def autocorrelation(values: List[float] = Query(...), lag: int = 1):
+    """Biased sample autocorrelation with lag one by default."""
+    data, = _forecast_vectors(values)
+    if not 0 <= lag < len(data):
+        raise HTTPException(status_code=422, detail="Lag is outside the series.")
+    mean = sum(data) / len(data)
+    centered = [x - mean for x in data]
+    energy = sum(x * x for x in centered)
+    if not energy:
+        raise HTTPException(status_code=422, detail="Autocorrelation requires variation.")
+    product = sum(x * y for x, y in zip(centered, centered[lag:]))
+    return {"result": float(product / energy), "pairs": len(data) - lag}
+
+
+@router.get("/exponential-smoothing")
+def exponential_smoothing(values: List[float] = Query(...), alpha: float = 0.5):
+    """Initialize with the first observation and weight each new value by alpha in (0,1]."""
+    data, = _forecast_vectors(values)
+    if not 0 < alpha <= 1:
+        raise HTTPException(status_code=422, detail="Alpha must be in (0, 1].")
+    result = [float(data[0])]
+    weight = Fraction(alpha)
+    for x in data[1:]:
+        result.append(float(weight * x + (1 - weight) * Fraction(result[-1])))
+    return {"result": result, "forecast": result[-1]}
+
+
+@router.get("/max-drawdown")
+def max_drawdown(values: List[float] = Query(...)):
+    """Positive series only. Returns a fractional decline and zero-based peak and trough positions."""
+    data, = _forecast_vectors(values)
+    if min(data) <= 0:
+        raise HTTPException(status_code=422, detail="Drawdown requires positive levels.")
+    peak = start = end = 0
+    worst = Fraction()
+    for i, level in enumerate(data):
+        if level > data[peak]:
+            peak = i
+        drop = (data[peak] - level) / data[peak]
+        if drop > worst:
+            worst, start, end = drop, peak, i
+    return {"result": float(worst), "peak": start, "trough": end}
+
+
+@router.get("/detrend")
+def detrend(values: List[float] = Query(...)):
+    """Return least-squares residuals and slope per step for two or more observations."""
+    data, = _forecast_vectors(values)
+    n = len(data)
+    if n < 2:
+        raise HTTPException(status_code=422, detail="Supply two or more samples.")
+    center = Fraction(n - 1, 2)
+    mean = sum(data) / n
+    slope = sum((i - center) * x for i, x in enumerate(data)) / Fraction(n * (n*n - 1), 12)
+    residuals = [_forecast_result(x - mean - slope * (i - center)) for i, x in enumerate(data)]
+    return {"result": residuals, "slope": _forecast_result(slope)}

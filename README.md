@@ -224,3 +224,9 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/forecast-bias` · Mean predicted minus actual with over, under and exact counts. Inputs: actual, predicted.
 - `GET /math/median-absolute-error` · Median absolute prediction error with midpoint for even samples. Inputs: actual, predicted.
 - `GET /math/concordance` · Lin concordance using population moments. Equal constant series are undefined. Inputs: actual, predicted.
+- `GET /math/rolling-center` · Return complete trailing windows only. Window defaults to two. Inputs: values, window.
+- `GET /math/seasonal-difference` · Subtract the observation lag steps earlier. Lag defaults to one. Inputs: values, lag.
+- `GET /math/autocorrelation` · Biased sample autocorrelation with lag one by default. Inputs: values, lag.
+- `GET /math/exponential-smoothing` · Initialize with the first observation and weight each new value by alpha in (0,1]. Inputs: values, alpha.
+- `GET /math/max-drawdown` · Positive series only. Returns a fractional decline and zero-based peak and trough positions. Inputs: values.
+- `GET /math/detrend` · Return least-squares residuals and slope per step for two or more observations. Inputs: values.
