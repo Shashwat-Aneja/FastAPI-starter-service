@@ -771,3 +771,20 @@ def exponential_smoothing(values: List[float] = Query(...), alpha: float = 0.5):
     for x in data[1:]:
         result.append(float(weight * x + (1 - weight) * Fraction(result[-1])))
     return {"result": result, "forecast": result[-1]}
+
+
+@router.get("/max-drawdown")
+def max_drawdown(values: List[float] = Query(...)):
+    """Positive series only. Returns a fractional decline and zero-based peak and trough positions."""
+    data, = _forecast_vectors(values)
+    if min(data) <= 0:
+        raise HTTPException(status_code=422, detail="Drawdown requires positive levels.")
+    peak = start = end = 0
+    worst = Fraction()
+    for i, level in enumerate(data):
+        if level > data[peak]:
+            peak = i
+        drop = (data[peak] - level) / data[peak]
+        if drop > worst:
+            worst, start, end = drop, peak, i
+    return {"result": float(worst), "peak": start, "trough": end}
