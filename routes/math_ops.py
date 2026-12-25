@@ -711,3 +711,26 @@ def concordance(actual: List[float] = Query(...), predicted: List[float] = Query
         raise HTTPException(status_code=422, detail="Equal constant series have no variation.")
     cross = sum((x - ma) * (y - mb) for x, y in zip(a, b))
     return {"result": _forecast_result(2 * cross / spread), "count": n}
+
+
+@router.get("/rolling-center")
+def rolling_center(values: List[float] = Query(...), window: int = 2):
+    """Return complete trailing windows only. Window defaults to two."""
+    from bisect import bisect_left, insort
+
+    data, = _forecast_vectors(values)
+    if not 1 <= window <= len(data):
+        raise HTTPException(status_code=422, detail="Window must fit the series.")
+    ordered, means, medians = [], [], []
+    total = Fraction()
+    for i, value in enumerate(data):
+        if i >= window:
+            expired = data[i - window]
+            ordered.pop(bisect_left(ordered, expired))
+            total -= expired
+        insort(ordered, value)
+        total += value
+        if len(ordered) == window:
+            means.append(float(total / window))
+            medians.append(float((ordered[(window - 1) // 2] + ordered[window // 2]) / 2))
+    return {"means": means, "medians": medians}
