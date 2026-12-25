@@ -758,3 +758,16 @@ def autocorrelation(values: List[float] = Query(...), lag: int = 1):
         raise HTTPException(status_code=422, detail="Autocorrelation requires variation.")
     product = sum(x * y for x, y in zip(centered, centered[lag:]))
     return {"result": float(product / energy), "pairs": len(data) - lag}
+
+
+@router.get("/exponential-smoothing")
+def exponential_smoothing(values: List[float] = Query(...), alpha: float = 0.5):
+    """Initialize with the first observation and weight each new value by alpha in (0,1]."""
+    data, = _forecast_vectors(values)
+    if not 0 < alpha <= 1:
+        raise HTTPException(status_code=422, detail="Alpha must be in (0, 1].")
+    result = [float(data[0])]
+    weight = Fraction(alpha)
+    for x in data[1:]:
+        result.append(float(weight * x + (1 - weight) * Fraction(result[-1])))
+    return {"result": result, "forecast": result[-1]}

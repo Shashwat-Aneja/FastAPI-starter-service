@@ -227,3 +227,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/rolling-center` · Return complete trailing windows only. Window defaults to two. Inputs: values, window.
 - `GET /math/seasonal-difference` · Subtract the observation lag steps earlier. Lag defaults to one. Inputs: values, lag.
 - `GET /math/autocorrelation` · Biased sample autocorrelation with lag one by default. Inputs: values, lag.
+- `GET /math/exponential-smoothing` · Initialize with the first observation and weight each new value by alpha in (0,1]. Inputs: values, alpha.
