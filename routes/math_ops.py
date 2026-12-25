@@ -734,3 +734,12 @@ def rolling_center(values: List[float] = Query(...), window: int = 2):
             means.append(float(total / window))
             medians.append(float((ordered[(window - 1) // 2] + ordered[window // 2]) / 2))
     return {"means": means, "medians": medians}
+
+
+@router.get("/seasonal-difference")
+def seasonal_difference(values: List[float] = Query(...), lag: int = 1):
+    """Subtract the observation lag steps earlier. Lag defaults to one."""
+    data, = _forecast_vectors(values)
+    if not 1 <= lag < len(data):
+        raise HTTPException(status_code=422, detail="Require a positive lag shorter than the series.")
+    return {"result": [_forecast_result(b - a) for a, b in zip(data, data[lag:])]}

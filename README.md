@@ -225,3 +225,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/median-absolute-error` · Median absolute prediction error with midpoint for even samples. Inputs: actual, predicted.
 - `GET /math/concordance` · Lin concordance using population moments. Equal constant series are undefined. Inputs: actual, predicted.
 - `GET /math/rolling-center` · Return complete trailing windows only. Window defaults to two. Inputs: values, window.
+- `GET /math/seasonal-difference` · Subtract the observation lag steps earlier. Lag defaults to one. Inputs: values, lag.
