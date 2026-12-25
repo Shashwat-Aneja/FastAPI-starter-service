@@ -743,3 +743,18 @@ def seasonal_difference(values: List[float] = Query(...), lag: int = 1):
     if not 1 <= lag < len(data):
         raise HTTPException(status_code=422, detail="Require a positive lag shorter than the series.")
     return {"result": [_forecast_result(b - a) for a, b in zip(data, data[lag:])]}
+
+
+@router.get("/autocorrelation")
+def autocorrelation(values: List[float] = Query(...), lag: int = 1):
+    """Biased sample autocorrelation with lag one by default."""
+    data, = _forecast_vectors(values)
+    if not 0 <= lag < len(data):
+        raise HTTPException(status_code=422, detail="Lag is outside the series.")
+    mean = sum(data) / len(data)
+    centered = [x - mean for x in data]
+    energy = sum(x * x for x in centered)
+    if not energy:
+        raise HTTPException(status_code=422, detail="Autocorrelation requires variation.")
+    product = sum(x * y for x, y in zip(centered, centered[lag:]))
+    return {"result": float(product / energy), "pairs": len(data) - lag}
