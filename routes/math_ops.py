@@ -802,3 +802,116 @@ def detrend(values: List[float] = Query(...)):
     slope = sum((i - center) * x for i, x in enumerate(data)) / Fraction(n * (n*n - 1), 12)
     residuals = [_forecast_result(x - mean - slope * (i - center)) for i, x in enumerate(data)]
     return {"result": residuals, "slope": _forecast_result(slope)}
+
+
+@router.get("/weighted-window")
+def weighted_window(values: List[float] = Query(...), weights: List[float] = Query(...)):
+    """Weights run oldest to newest. Return complete windows only."""
+    data, = _forecast_vectors(values)
+    kernel, = _forecast_vectors(weights)
+    width = len(kernel)
+    total = sum(kernel)
+    if width > len(data) or min(kernel) < 0 or not total:
+        raise HTTPException(status_code=422, detail="Use a fitting nonnegative kernel with positive weight.")
+    result = [float(sum(data[i+j] * w for j, w in enumerate(kernel)) / total)
+              for i in range(len(data) - width + 1)]
+    return {"result": result}
+
+
+@router.get("/seasonal-profile")
+def seasonal_profile(values: List[float] = Query(...), period: int = 2):
+    """Mean and sample count by phase, starting at phase zero."""
+    data, = _forecast_vectors(values)
+    if not 2 <= period <= len(data):
+        raise HTTPException(status_code=422, detail="Provide at least one complete cycle of length two or more.")
+    groups = [data[i::period] for i in range(period)]
+    return {"means": [float(sum(group) / len(group)) for group in groups],
+            "counts": [len(group) for group in groups]}
+
+
+@router.get("/local-peaks")
+def local_peaks(values: List[float] = Query(...), min_rise: float = 0.0):
+    """Return zero-based plateau midpoints rounded down. Boundary peaks are excluded."""
+    data, = _forecast_vectors(values)
+    if len(data) < 3 or not math.isfinite(min_rise) or min_rise < 0:
+        raise HTTPException(status_code=422, detail="Need three samples and a finite nonnegative minimum rise.")
+    indices = []
+    start = 0
+    for end in range(len(data) - 1):
+        if data[end] == data[end + 1]:
+            continue
+        if start:
+            rise = data[end] - max(data[start-1], data[end+1])
+            if rise > 0 and rise >= min_rise:
+                indices.append((start + end) // 2)
+        start = end + 1
+    return {"indices": indices}
+
+
+@router.get("/cumulative-trapezoid")
+def cumulative_trapezoid(values: List[float] = Query(...), spacing: float = 1.0):
+    """Cumulative trapezoid areas starting at zero with positive sample spacing."""
+    data, = _forecast_vectors(values)
+    if len(data) < 2 or not math.isfinite(spacing) or spacing <= 0:
+        raise HTTPException(status_code=422, detail="Require two samples and positive finite spacing.")
+    total = Fraction()
+    step = Fraction(spacing) / 2
+    areas = [0.0]
+    for a, b in zip(data, data[1:]):
+        total += step * (a + b)
+        areas.append(_forecast_result(total))
+    return {"result": areas}
+
+
+@router.get("/iqr-outliers")
+def iqr_outliers(values: List[float] = Query(...), factor: float = 1.5):
+    """Zero-based indices strictly outside the quartiles expanded by factor times IQR."""
+    data, = _forecast_vectors(values)
+    if len(data) < 4 or not math.isfinite(factor) or factor < 0:
+        raise HTTPException(status_code=422, detail="Require four samples and a nonnegative finite factor.")
+    ordered = sorted(data)
+
+    def quartile(k):
+        i, remainder = divmod(k * (len(data) - 1), 4)
+        return ordered[i] + (ordered[i+1] - ordered[i]) * remainder / 4
+
+    low, high = quartile(1), quartile(3)
+    margin = Fraction(factor) * (high - low)
+    return {"indices": [i for i, x in enumerate(data) if not low - margin <= x <= high + margin],
+            "q1": float(low), "q3": float(high)}
+
+
+@router.get("/run-lengths")
+def run_lengths(values: List[float] = Query(...)):
+    """Return each consecutive value, its zero-based start and duration in samples."""
+    data, = _forecast_vectors(values)
+    starts = [0] + [i for i in range(1, len(data)) if data[i] != data[i-1]]
+    stops = starts[1:] + [len(data)]
+    return {"starts": starts, "lengths": [end - start for start, end in zip(starts, stops)],
+            "levels": [float(data[i]) for i in starts]}
+
+
+@router.get("/rolling-range")
+def rolling_range(values: List[float] = Query(...), window: int = 2):
+    """Minimum and maximum in each full trailing window."""
+    from collections import deque
+
+    data, = _forecast_vectors(values)
+    if not 1 <= window <= len(data):
+        raise HTTPException(status_code=422, detail="Window must fit the series.")
+    lows, highs = deque(), deque()
+    minima, maxima = [], []
+    for i, x in enumerate(data):
+        for queue in (lows, highs):
+            if queue and queue[0] <= i - window:
+                queue.popleft()
+        while lows and data[lows[-1]] >= x:
+            lows.pop()
+        while highs and data[highs[-1]] <= x:
+            highs.pop()
+        lows.append(i)
+        highs.append(i)
+        if i + 1 >= window:
+            minima.append(values[lows[0]])
+            maxima.append(values[highs[0]])
+    return {"minima": minima, "maxima": maxima}

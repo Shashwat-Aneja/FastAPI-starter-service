@@ -230,3 +230,10 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/exponential-smoothing` · Initialize with the first observation and weight each new value by alpha in (0,1]. Inputs: values, alpha.
 - `GET /math/max-drawdown` · Positive series only. Returns a fractional decline and zero-based peak and trough positions. Inputs: values.
 - `GET /math/detrend` · Return least-squares residuals and slope per step for two or more observations. Inputs: values.
+- `GET /math/weighted-window` · Weights run oldest to newest. Return complete windows only. Inputs: values, weights.
+- `GET /math/seasonal-profile` · Mean and sample count by phase, starting at phase zero. Inputs: values, period.
+- `GET /math/local-peaks` · Return zero-based plateau midpoints rounded down. Boundary peaks are excluded. Inputs: values, min_rise.
+- `GET /math/cumulative-trapezoid` · Cumulative trapezoid areas starting at zero with positive sample spacing. Inputs: values, spacing.
+- `GET /math/iqr-outliers` · Zero-based indices strictly outside the quartiles expanded by factor times IQR. Inputs: values, factor.
+- `GET /math/run-lengths` · Return each consecutive value, its zero-based start and duration in samples. Inputs: values.
+- `GET /math/rolling-range` · Minimum and maximum in each full trailing window. Inputs: values, window.
