@@ -861,3 +861,21 @@ def cumulative_trapezoid(values: List[float] = Query(...), spacing: float = 1.0)
         total += step * (a + b)
         areas.append(_forecast_result(total))
     return {"result": areas}
+
+
+@router.get("/iqr-outliers")
+def iqr_outliers(values: List[float] = Query(...), factor: float = 1.5):
+    """Zero-based indices strictly outside the quartiles expanded by factor times IQR."""
+    data, = _forecast_vectors(values)
+    if len(data) < 4 or not math.isfinite(factor) or factor < 0:
+        raise HTTPException(status_code=422, detail="Require four samples and a nonnegative finite factor.")
+    ordered = sorted(data)
+
+    def quartile(k):
+        i, remainder = divmod(k * (len(data) - 1), 4)
+        return ordered[i] + (ordered[i+1] - ordered[i]) * remainder / 4
+
+    low, high = quartile(1), quartile(3)
+    margin = Fraction(factor) * (high - low)
+    return {"indices": [i for i, x in enumerate(data) if not low - margin <= x <= high + margin],
+            "q1": float(low), "q3": float(high)}
