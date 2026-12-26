@@ -827,3 +827,22 @@ def seasonal_profile(values: List[float] = Query(...), period: int = 2):
     groups = [data[i::period] for i in range(period)]
     return {"means": [float(sum(group) / len(group)) for group in groups],
             "counts": [len(group) for group in groups]}
+
+
+@router.get("/local-peaks")
+def local_peaks(values: List[float] = Query(...), min_rise: float = 0.0):
+    """Return zero-based plateau midpoints rounded down. Boundary peaks are excluded."""
+    data, = _forecast_vectors(values)
+    if len(data) < 3 or not math.isfinite(min_rise) or min_rise < 0:
+        raise HTTPException(status_code=422, detail="Need three samples and a finite nonnegative minimum rise.")
+    indices = []
+    start = 0
+    for end in range(len(data) - 1):
+        if data[end] == data[end + 1]:
+            continue
+        if start:
+            rise = data[end] - max(data[start-1], data[end+1])
+            if rise > 0 and rise >= min_rise:
+                indices.append((start + end) // 2)
+        start = end + 1
+    return {"indices": indices}
