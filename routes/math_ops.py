@@ -889,3 +889,29 @@ def run_lengths(values: List[float] = Query(...)):
     stops = starts[1:] + [len(data)]
     return {"starts": starts, "lengths": [end - start for start, end in zip(starts, stops)],
             "levels": [float(data[i]) for i in starts]}
+
+
+@router.get("/rolling-range")
+def rolling_range(values: List[float] = Query(...), window: int = 2):
+    """Minimum and maximum in each full trailing window."""
+    from collections import deque
+
+    data, = _forecast_vectors(values)
+    if not 1 <= window <= len(data):
+        raise HTTPException(status_code=422, detail="Window must fit the series.")
+    lows, highs = deque(), deque()
+    minima, maxima = [], []
+    for i, x in enumerate(data):
+        for queue in (lows, highs):
+            if queue and queue[0] <= i - window:
+                queue.popleft()
+        while lows and data[lows[-1]] >= x:
+            lows.pop()
+        while highs and data[highs[-1]] <= x:
+            highs.pop()
+        lows.append(i)
+        highs.append(i)
+        if i + 1 >= window:
+            minima.append(values[lows[0]])
+            maxima.append(values[highs[0]])
+    return {"minima": minima, "maxima": maxima}
