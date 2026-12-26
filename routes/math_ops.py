@@ -846,3 +846,18 @@ def local_peaks(values: List[float] = Query(...), min_rise: float = 0.0):
                 indices.append((start + end) // 2)
         start = end + 1
     return {"indices": indices}
+
+
+@router.get("/cumulative-trapezoid")
+def cumulative_trapezoid(values: List[float] = Query(...), spacing: float = 1.0):
+    """Cumulative trapezoid areas starting at zero with positive sample spacing."""
+    data, = _forecast_vectors(values)
+    if len(data) < 2 or not math.isfinite(spacing) or spacing <= 0:
+        raise HTTPException(status_code=422, detail="Require two samples and positive finite spacing.")
+    total = Fraction()
+    step = Fraction(spacing) / 2
+    areas = [0.0]
+    for a, b in zip(data, data[1:]):
+        total += step * (a + b)
+        areas.append(_forecast_result(total))
+    return {"result": areas}

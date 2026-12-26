@@ -233,3 +233,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/weighted-window` · Weights run oldest to newest. Return complete windows only. Inputs: values, weights.
 - `GET /math/seasonal-profile` · Mean and sample count by phase, starting at phase zero. Inputs: values, period.
 - `GET /math/local-peaks` · Return zero-based plateau midpoints rounded down. Boundary peaks are excluded. Inputs: values, min_rise.
+- `GET /math/cumulative-trapezoid` · Cumulative trapezoid areas starting at zero with positive sample spacing. Inputs: values, spacing.
