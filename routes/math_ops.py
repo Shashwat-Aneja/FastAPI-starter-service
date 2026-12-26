@@ -816,3 +816,14 @@ def weighted_window(values: List[float] = Query(...), weights: List[float] = Que
     result = [float(sum(data[i+j] * w for j, w in enumerate(kernel)) / total)
               for i in range(len(data) - width + 1)]
     return {"result": result}
+
+
+@router.get("/seasonal-profile")
+def seasonal_profile(values: List[float] = Query(...), period: int = 2):
+    """Mean and sample count by phase, starting at phase zero."""
+    data, = _forecast_vectors(values)
+    if not 2 <= period <= len(data):
+        raise HTTPException(status_code=422, detail="Provide at least one complete cycle of length two or more.")
+    groups = [data[i::period] for i in range(period)]
+    return {"means": [float(sum(group) / len(group)) for group in groups],
+            "counts": [len(group) for group in groups]}
