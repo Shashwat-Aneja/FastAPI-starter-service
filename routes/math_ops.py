@@ -879,3 +879,13 @@ def iqr_outliers(values: List[float] = Query(...), factor: float = 1.5):
     margin = Fraction(factor) * (high - low)
     return {"indices": [i for i, x in enumerate(data) if not low - margin <= x <= high + margin],
             "q1": float(low), "q3": float(high)}
+
+
+@router.get("/run-lengths")
+def run_lengths(values: List[float] = Query(...)):
+    """Return each consecutive value, its zero-based start and duration in samples."""
+    data, = _forecast_vectors(values)
+    starts = [0] + [i for i in range(1, len(data)) if data[i] != data[i-1]]
+    stops = starts[1:] + [len(data)]
+    return {"starts": starts, "lengths": [end - start for start, end in zip(starts, stops)],
+            "levels": [float(data[i]) for i in starts]}
