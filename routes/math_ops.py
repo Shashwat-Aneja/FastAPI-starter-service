@@ -802,3 +802,17 @@ def detrend(values: List[float] = Query(...)):
     slope = sum((i - center) * x for i, x in enumerate(data)) / Fraction(n * (n*n - 1), 12)
     residuals = [_forecast_result(x - mean - slope * (i - center)) for i, x in enumerate(data)]
     return {"result": residuals, "slope": _forecast_result(slope)}
+
+
+@router.get("/weighted-window")
+def weighted_window(values: List[float] = Query(...), weights: List[float] = Query(...)):
+    """Weights run oldest to newest. Return complete windows only."""
+    data, = _forecast_vectors(values)
+    kernel, = _forecast_vectors(weights)
+    width = len(kernel)
+    total = sum(kernel)
+    if width > len(data) or min(kernel) < 0 or not total:
+        raise HTTPException(status_code=422, detail="Use a fitting nonnegative kernel with positive weight.")
+    result = [float(sum(data[i+j] * w for j, w in enumerate(kernel)) / total)
+              for i in range(len(data) - width + 1)]
+    return {"result": result}

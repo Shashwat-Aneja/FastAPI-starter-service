@@ -230,3 +230,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/exponential-smoothing` · Initialize with the first observation and weight each new value by alpha in (0,1]. Inputs: values, alpha.
 - `GET /math/max-drawdown` · Positive series only. Returns a fractional decline and zero-based peak and trough positions. Inputs: values.
 - `GET /math/detrend` · Return least-squares residuals and slope per step for two or more observations. Inputs: values.
+- `GET /math/weighted-window` · Weights run oldest to newest. Return complete windows only. Inputs: values, weights.
