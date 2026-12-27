@@ -915,3 +915,17 @@ def rolling_range(values: List[float] = Query(...), window: int = 2):
             minima.append(values[lows[0]])
             maxima.append(values[highs[0]])
     return {"minima": minima, "maxima": maxima}
+
+
+@router.get("/weighted-quantile")
+def weighted_quantile(values: List[float] = Query(...), weights: List[float] = Query(...), q: float = 0.5):
+    """Select the first value reaching the requested cumulative mass, ignoring zero weights."""
+    data, mass = _forecast_vectors(values, weights)
+    if not 0 <= q <= 1 or min(mass) < 0 or not sum(mass):
+        raise HTTPException(status_code=422, detail="Require q in [0,1] and positive total nonnegative mass.")
+    target = Fraction(q) * sum(mass)
+    cumulative = Fraction()
+    for x, weight in sorted(zip(data, mass)):
+        cumulative += weight
+        if weight and cumulative >= target:
+            return {"result": float(x)}

@@ -237,3 +237,9 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/iqr-outliers` · Zero-based indices strictly outside the quartiles expanded by factor times IQR. Inputs: values, factor.
 - `GET /math/run-lengths` · Return each consecutive value, its zero-based start and duration in samples. Inputs: values.
 - `GET /math/rolling-range` · Minimum and maximum in each full trailing window. Inputs: values, window.
+
+### Distribution statistics
+
+Use repeated query parameters for aligned finite vectors of 1–1000 observations.
+
+- `GET /math/weighted-quantile` · Select the first value reaching the requested cumulative mass, ignoring zero weights. Inputs: values, weights, q.
