@@ -940,3 +940,15 @@ def trimmed_mean(values: List[float] = Query(...), proportion: float = 0.1):
     cut = int(Fraction(str(proportion)) * len(data))
     kept = sorted(data)[cut:len(data)-cut]
     return {"result": float(sum(kept) / len(kept)), "retained": len(kept)}
+
+
+@router.get("/winsorize")
+def winsorize(values: List[float] = Query(...), count: int = 1):
+    """Replace the lowest and highest count observations with the nearest retained boundary."""
+    data, = _forecast_vectors(values)
+    if count < 0 or 2 * count >= len(data):
+        raise HTTPException(status_code=422, detail="Retain at least one sample with a nonnegative count.")
+    ordered = sorted(data)
+    low, high = ordered[count], ordered[-1-count]
+    return {"result": [float(max(low, min(x, high))) for x in data],
+            "changed": sum(x < low or x > high for x in data)}

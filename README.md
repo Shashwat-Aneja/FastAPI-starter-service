@@ -244,3 +244,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 
 - `GET /math/weighted-quantile` · Select the first value reaching the requested cumulative mass, ignoring zero weights. Inputs: values, weights, q.
 - `GET /math/trimmed-mean` · Discard floor(n times proportion) values from each tail before averaging. Inputs: values, proportion.
+- `GET /math/winsorize` · Replace the lowest and highest count observations with the nearest retained boundary. Inputs: values, count.
