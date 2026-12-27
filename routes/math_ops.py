@@ -915,3 +915,87 @@ def rolling_range(values: List[float] = Query(...), window: int = 2):
             minima.append(values[lows[0]])
             maxima.append(values[highs[0]])
     return {"minima": minima, "maxima": maxima}
+
+
+@router.get("/weighted-quantile")
+def weighted_quantile(values: List[float] = Query(...), weights: List[float] = Query(...), q: float = 0.5):
+    """Select the first value reaching the requested cumulative mass, ignoring zero weights."""
+    data, mass = _forecast_vectors(values, weights)
+    if not 0 <= q <= 1 or min(mass) < 0 or not sum(mass):
+        raise HTTPException(status_code=422, detail="Require q in [0,1] and positive total nonnegative mass.")
+    target = Fraction(q) * sum(mass)
+    cumulative = Fraction()
+    for x, weight in sorted(zip(data, mass)):
+        cumulative += weight
+        if weight and cumulative >= target:
+            return {"result": float(x)}
+
+
+@router.get("/trimmed-mean")
+def trimmed_mean(values: List[float] = Query(...), proportion: float = 0.1):
+    """Discard floor(n times proportion) values from each tail before averaging."""
+    data, = _forecast_vectors(values)
+    if not 0 <= proportion < 0.5:
+        raise HTTPException(status_code=422, detail="Trim proportion must be in [0,0.5).")
+    cut = int(Fraction(str(proportion)) * len(data))
+    kept = sorted(data)[cut:len(data)-cut]
+    return {"result": float(sum(kept) / len(kept)), "retained": len(kept)}
+
+
+@router.get("/winsorize")
+def winsorize(values: List[float] = Query(...), count: int = 1):
+    """Replace the lowest and highest count observations with the nearest retained boundary."""
+    data, = _forecast_vectors(values)
+    if count < 0 or 2 * count >= len(data):
+        raise HTTPException(status_code=422, detail="Retain at least one sample with a nonnegative count.")
+    ordered = sorted(data)
+    low, high = ordered[count], ordered[-1-count]
+    return {"result": [float(max(low, min(x, high))) for x in data],
+            "changed": sum(x < low or x > high for x in data)}
+
+
+@router.get("/empirical-cdf")
+def empirical_cdf(values: List[float] = Query(...), thresholds: List[float] = Query(...)):
+    """Return the fraction at or below each threshold in query order."""
+    from bisect import bisect_right
+
+    data, = _forecast_vectors(values)
+    points, = _forecast_vectors(thresholds)
+    data.sort()
+    return {"result": [bisect_right(data, x) / len(data) for x in points]}
+
+
+@router.get("/histogram")
+def histogram(values: List[float] = Query(...), edges: List[float] = Query(...)):
+    """Left-closed bins include the last upper edge. Report underflow and overflow separately."""
+    from bisect import bisect_right
+
+    data, = _forecast_vectors(values)
+    bounds, = _forecast_vectors(edges)
+    if len(bounds) < 2 or any(a >= b for a, b in zip(bounds, bounds[1:])):
+        raise HTTPException(status_code=422, detail="Provide at least two strictly increasing edges.")
+    counts = [0] * (len(bounds) - 1)
+    under = over = 0
+    for x in data:
+        if x < bounds[0]:
+            under += 1
+        elif x > bounds[-1]:
+            over += 1
+        else:
+            counts[min(bisect_right(bounds, x) - 1, len(counts) - 1)] += 1
+    return {"counts": counts, "underflow": under, "overflow": over}
+
+
+@router.get("/sample-ranks")
+def sample_ranks(values: List[float] = Query(...), ties: str = "average"):
+    """One-based ranks in input order with average, dense or competition ties."""
+    data, = _forecast_vectors(values)
+    if ties == "average":
+        return {"result": _midranks(data)}
+    if ties not in ("dense", "competition"):
+        raise HTTPException(status_code=422, detail="Use average, dense or competition ties.")
+    ranks = {}
+    for index, value in enumerate(sorted(data), 1):
+        if value not in ranks:
+            ranks[value] = index if ties == "competition" else len(ranks) + 1
+    return {"result": [ranks[x] for x in data]}
