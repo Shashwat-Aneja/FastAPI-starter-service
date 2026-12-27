@@ -246,3 +246,4 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/trimmed-mean` · Discard floor(n times proportion) values from each tail before averaging. Inputs: values, proportion.
 - `GET /math/winsorize` · Replace the lowest and highest count observations with the nearest retained boundary. Inputs: values, count.
 - `GET /math/empirical-cdf` · Return the fraction at or below each threshold in query order. Inputs: values, thresholds.
+- `GET /math/histogram` · Left-closed bins include the last upper edge. Report underflow and overflow separately. Inputs: values, edges.

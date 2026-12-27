@@ -963,3 +963,24 @@ def empirical_cdf(values: List[float] = Query(...), thresholds: List[float] = Qu
     points, = _forecast_vectors(thresholds)
     data.sort()
     return {"result": [bisect_right(data, x) / len(data) for x in points]}
+
+
+@router.get("/histogram")
+def histogram(values: List[float] = Query(...), edges: List[float] = Query(...)):
+    """Left-closed bins include the last upper edge. Report underflow and overflow separately."""
+    from bisect import bisect_right
+
+    data, = _forecast_vectors(values)
+    bounds, = _forecast_vectors(edges)
+    if len(bounds) < 2 or any(a >= b for a, b in zip(bounds, bounds[1:])):
+        raise HTTPException(status_code=422, detail="Provide at least two strictly increasing edges.")
+    counts = [0] * (len(bounds) - 1)
+    under = over = 0
+    for x in data:
+        if x < bounds[0]:
+            under += 1
+        elif x > bounds[-1]:
+            over += 1
+        else:
+            counts[min(bisect_right(bounds, x) - 1, len(counts) - 1)] += 1
+    return {"counts": counts, "underflow": under, "overflow": over}
