@@ -952,3 +952,14 @@ def winsorize(values: List[float] = Query(...), count: int = 1):
     low, high = ordered[count], ordered[-1-count]
     return {"result": [float(max(low, min(x, high))) for x in data],
             "changed": sum(x < low or x > high for x in data)}
+
+
+@router.get("/empirical-cdf")
+def empirical_cdf(values: List[float] = Query(...), thresholds: List[float] = Query(...)):
+    """Return the fraction at or below each threshold in query order."""
+    from bisect import bisect_right
+
+    data, = _forecast_vectors(values)
+    points, = _forecast_vectors(thresholds)
+    data.sort()
+    return {"result": [bisect_right(data, x) / len(data) for x in points]}
