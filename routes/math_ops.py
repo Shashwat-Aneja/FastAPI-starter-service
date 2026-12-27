@@ -929,3 +929,14 @@ def weighted_quantile(values: List[float] = Query(...), weights: List[float] = Q
         cumulative += weight
         if weight and cumulative >= target:
             return {"result": float(x)}
+
+
+@router.get("/trimmed-mean")
+def trimmed_mean(values: List[float] = Query(...), proportion: float = 0.1):
+    """Discard floor(n times proportion) values from each tail before averaging."""
+    data, = _forecast_vectors(values)
+    if not 0 <= proportion < 0.5:
+        raise HTTPException(status_code=422, detail="Trim proportion must be in [0,0.5).")
+    cut = int(Fraction(str(proportion)) * len(data))
+    kept = sorted(data)[cut:len(data)-cut]
+    return {"result": float(sum(kept) / len(kept)), "retained": len(kept)}
