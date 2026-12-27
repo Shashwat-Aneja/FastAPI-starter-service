@@ -984,3 +984,18 @@ def histogram(values: List[float] = Query(...), edges: List[float] = Query(...))
         else:
             counts[min(bisect_right(bounds, x) - 1, len(counts) - 1)] += 1
     return {"counts": counts, "underflow": under, "overflow": over}
+
+
+@router.get("/sample-ranks")
+def sample_ranks(values: List[float] = Query(...), ties: str = "average"):
+    """One-based ranks in input order with average, dense or competition ties."""
+    data, = _forecast_vectors(values)
+    if ties == "average":
+        return {"result": _midranks(data)}
+    if ties not in ("dense", "competition"):
+        raise HTTPException(status_code=422, detail="Use average, dense or competition ties.")
+    ranks = {}
+    for index, value in enumerate(sorted(data), 1):
+        if value not in ranks:
+            ranks[value] = index if ties == "competition" else len(ranks) + 1
+    return {"result": [ranks[x] for x in data]}
