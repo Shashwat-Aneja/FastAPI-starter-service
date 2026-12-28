@@ -1017,3 +1017,15 @@ def ks_distance(left: List[float] = Query(...), right: List[float] = Query(...))
     a, = _forecast_vectors(left)
     b, = _forecast_vectors(right)
     return {"result": float(max(abs(gap) for _, gap in _cdf_steps(a, b)))}
+
+
+@router.get("/wasserstein-distance")
+def wasserstein_distance(left: List[float] = Query(...), right: List[float] = Query(...)):
+    """Integrate absolute CDF gaps over the pooled sample support."""
+    a, = _forecast_vectors(left)
+    b, = _forecast_vectors(right)
+    area = gap = previous = Fraction(0)
+    for point, current in _cdf_steps(a, b):
+        area += (point - previous) * abs(gap)
+        previous, gap = point, current
+    return {"result": _forecast_result(area)}
