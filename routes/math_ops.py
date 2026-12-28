@@ -1029,3 +1029,14 @@ def wasserstein_distance(left: List[float] = Query(...), right: List[float] = Qu
         area += (point - previous) * abs(gap)
         previous, gap = point, current
     return {"result": _forecast_result(area)}
+
+
+@router.get("/cliffs-delta")
+def cliffs_delta(left: List[float] = Query(...), right: List[float] = Query(...)):
+    """Probability of left exceeding right minus the reverse probability."""
+    from bisect import bisect_left, bisect_right
+    a, = _forecast_vectors(left)
+    b, = _forecast_vectors(right)
+    b.sort()
+    score = sum(bisect_left(b, x) - (len(b) - bisect_right(b, x)) for x in a)
+    return {"result": score / (len(a) * len(b))}
