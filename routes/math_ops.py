@@ -999,3 +999,21 @@ def sample_ranks(values: List[float] = Query(...), ties: str = "average"):
         if value not in ranks:
             ranks[value] = index if ties == "competition" else len(ranks) + 1
     return {"result": [ranks[x] for x in data]}
+
+
+def _cdf_steps(left, right):
+    """Yield the right-continuous CDF difference after each distinct value."""
+    from collections import Counter
+    a, b = Counter(left), Counter(right)
+    gap = Fraction(0)
+    for x in sorted(a.keys() | b.keys()):
+        gap += Fraction(a[x], len(left)) - Fraction(b[x], len(right))
+        yield x, gap
+
+
+@router.get("/ks-distance")
+def ks_distance(left: List[float] = Query(...), right: List[float] = Query(...)):
+    """Two-sample Kolmogorov-Smirnov statistic without a p-value."""
+    a, = _forecast_vectors(left)
+    b, = _forecast_vectors(right)
+    return {"result": float(max(abs(gap) for _, gap in _cdf_steps(a, b)))}
