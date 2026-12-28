@@ -248,3 +248,9 @@ Use repeated query parameters for aligned finite vectors of 1–1000 observation
 - `GET /math/empirical-cdf` · Return the fraction at or below each threshold in query order. Inputs: values, thresholds.
 - `GET /math/histogram` · Left-closed bins include the last upper edge. Report underflow and overflow separately. Inputs: values, edges.
 - `GET /math/sample-ranks` · One-based ranks in input order with average, dense or competition ties. Inputs: values, ties.
+
+GET /math/ks-distance — Compute the maximum gap between two empirical CDFs. Supply repeated left and right parameters with 1–1000 finite values per sample. Sample lengths may differ.
+
+GET /math/wasserstein-distance — Measure one-dimensional earth mover distance in sample units. Supply repeated left and right parameters with 1–1000 finite values per sample. Sample lengths may differ.
+
+GET /math/cliffs-delta — Estimate signed ordinal effect size with ties contributing zero. Supply repeated left and right parameters with 1–1000 finite values per sample. Sample lengths may differ.

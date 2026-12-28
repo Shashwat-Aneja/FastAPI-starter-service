@@ -999,3 +999,44 @@ def sample_ranks(values: List[float] = Query(...), ties: str = "average"):
         if value not in ranks:
             ranks[value] = index if ties == "competition" else len(ranks) + 1
     return {"result": [ranks[x] for x in data]}
+
+
+def _cdf_steps(left, right):
+    """Yield the right-continuous CDF difference after each distinct value."""
+    from collections import Counter
+    a, b = Counter(left), Counter(right)
+    gap = Fraction(0)
+    for x in sorted(a.keys() | b.keys()):
+        gap += Fraction(a[x], len(left)) - Fraction(b[x], len(right))
+        yield x, gap
+
+
+@router.get("/ks-distance")
+def ks_distance(left: List[float] = Query(...), right: List[float] = Query(...)):
+    """Two-sample Kolmogorov-Smirnov statistic without a p-value."""
+    a, = _forecast_vectors(left)
+    b, = _forecast_vectors(right)
+    return {"result": float(max(abs(gap) for _, gap in _cdf_steps(a, b)))}
+
+
+@router.get("/wasserstein-distance")
+def wasserstein_distance(left: List[float] = Query(...), right: List[float] = Query(...)):
+    """Integrate absolute CDF gaps over the pooled sample support."""
+    a, = _forecast_vectors(left)
+    b, = _forecast_vectors(right)
+    area = gap = previous = Fraction(0)
+    for point, current in _cdf_steps(a, b):
+        area += (point - previous) * abs(gap)
+        previous, gap = point, current
+    return {"result": _forecast_result(area)}
+
+
+@router.get("/cliffs-delta")
+def cliffs_delta(left: List[float] = Query(...), right: List[float] = Query(...)):
+    """Probability of left exceeding right minus the reverse probability."""
+    from bisect import bisect_left, bisect_right
+    a, = _forecast_vectors(left)
+    b, = _forecast_vectors(right)
+    b.sort()
+    score = sum(bisect_left(b, x) - (len(b) - bisect_right(b, x)) for x in a)
+    return {"result": score / (len(a) * len(b))}
