@@ -923,7 +923,10 @@ def weighted_quantile(values: List[float] = Query(...), weights: List[float] = Q
     data, mass = _forecast_vectors(values, weights)
     if not 0 <= q <= 1 or min(mass) < 0 or not sum(mass):
         raise HTTPException(status_code=422, detail="Require q in [0,1] and positive total nonnegative mass.")
-    target = Fraction(q) * sum(mass)
+    # Treat the decimal quantile supplied over HTTP as a decimal boundary.
+    # Otherwise q=0.1 has a binary representation just above one tenth.
+    mass = [Fraction(str(weight)) for weight in weights]
+    target = Fraction(str(q)) * sum(mass)
     cumulative = Fraction()
     for x, weight in sorted(zip(data, mass)):
         cumulative += weight
