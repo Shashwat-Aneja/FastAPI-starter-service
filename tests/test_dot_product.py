@@ -19,3 +19,10 @@ def test_dot_product_recovers_representable_sum_of_underflowing_products():
 
 def test_dot_product_uses_exact_fallback_for_nonzero_subnormal_products():
     assert client.get('/math/dot',params=query([1e-200]*20,[3e-124]*20)).json()['result']==6e-323
+
+
+def test_dot_product_keeps_cancellation_between_rounded_normal_products():
+    epsilon = 2**-27
+    response = client.get('/math/dot', params=query([1+epsilon, 1], [1-epsilon, -1]))
+    assert response.status_code == 200
+    assert response.json()['result'] == -epsilon**2

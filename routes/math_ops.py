@@ -1,5 +1,4 @@
 import math
-import sys
 from fractions import Fraction
 
 from fastapi import APIRouter, HTTPException, Query
@@ -124,19 +123,12 @@ def quantile(q: float, values: List[float] = Query(...)):
 def dot(x: List[float] = Query(...), y: List[float] = Query(...)):
     if not 1 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
         raise HTTPException(status_code=422, detail="Provide equally sized vectors of 1–1000 finite coordinates.")
+    # Sum the products before rounding, including normal-product cancellation.
+    exact = sum((Fraction.from_float(a) * Fraction.from_float(b) for a, b in zip(x, y)), Fraction())
     try:
-        products = [a * b for a, b in zip(x, y)]
-        if any((product == 0 and a != 0 and b != 0) or 0 < abs(product) < sys.float_info.min for product, a, b in zip(products, x, y)):
-            raise OverflowError
-        result = math.fsum(products)
-        if not math.isfinite(result):
-            raise OverflowError
-    except (ValueError, OverflowError):
-        exact = sum((Fraction.from_float(a) * Fraction.from_float(b) for a, b in zip(x, y)), Fraction())
-        try:
-            result = float(exact)
-        except OverflowError:
-            raise HTTPException(status_code=422, detail="Dot product is outside the supported numeric range.")
+        result = float(exact)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Dot product is outside the supported numeric range.")
     return {"operation": "dot", "count": len(x), "result": _finite_result(result)}
 
 
