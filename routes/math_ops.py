@@ -1,5 +1,4 @@
 import math
-import sys
 from fractions import Fraction
 
 from fastapi import APIRouter, HTTPException, Query
@@ -77,11 +76,8 @@ def statistics(values: List[float] = Query(...)):
     """Summarize 1–1000 finite values without overflowing a representable mean."""
     if not 1 <= len(values) <= 1000 or any(not math.isfinite(value) for value in values):
         raise HTTPException(status_code=422, detail="Provide 1–1000 finite numeric values.")
-    try:
-        mean = math.fsum(values) / len(values)
-    except OverflowError:
-        total = sum((Fraction.from_float(value) for value in values), Fraction())
-        mean = float(total / len(values))
+    total = sum((Fraction.from_float(value) for value in values), Fraction())
+    mean = float(total / len(values))
     return {"operation": "statistics", "count": len(values), "minimum": min(values), "maximum": max(values), "mean": _finite_result(mean)}
 
 
@@ -112,7 +108,7 @@ def quantile(q: float, values: List[float] = Query(...)):
     if not math.isfinite(q) or not 0 <= q <= 1 or not 1 <= len(values) <= 1000 or any(not math.isfinite(value) for value in values):
         raise HTTPException(status_code=422, detail="Provide q from 0 to 1 and 1–1000 finite values.")
     ordered = sorted(values)
-    position = Fraction.from_float(q) * (len(ordered) - 1)
+    position = Fraction(str(q)) * (len(ordered) - 1)
     lower = position.numerator // position.denominator
     weight = position - lower
     upper = min(lower + 1, len(ordered) - 1)
@@ -124,19 +120,12 @@ def quantile(q: float, values: List[float] = Query(...)):
 def dot(x: List[float] = Query(...), y: List[float] = Query(...)):
     if not 1 <= len(x) <= 1000 or len(x) != len(y) or any(not math.isfinite(v) for v in x + y):
         raise HTTPException(status_code=422, detail="Provide equally sized vectors of 1–1000 finite coordinates.")
+    # Sum the products before rounding, including normal-product cancellation.
+    exact = sum((Fraction.from_float(a) * Fraction.from_float(b) for a, b in zip(x, y)), Fraction())
     try:
-        products = [a * b for a, b in zip(x, y)]
-        if any((product == 0 and a != 0 and b != 0) or 0 < abs(product) < sys.float_info.min for product, a, b in zip(products, x, y)):
-            raise OverflowError
-        result = math.fsum(products)
-        if not math.isfinite(result):
-            raise OverflowError
-    except (ValueError, OverflowError):
-        exact = sum((Fraction.from_float(a) * Fraction.from_float(b) for a, b in zip(x, y)), Fraction())
-        try:
-            result = float(exact)
-        except OverflowError:
-            raise HTTPException(status_code=422, detail="Dot product is outside the supported numeric range.")
+        result = float(exact)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Dot product is outside the supported numeric range.")
     return {"operation": "dot", "count": len(x), "result": _finite_result(result)}
 
 
@@ -766,10 +755,18 @@ def exponential_smoothing(values: List[float] = Query(...), alpha: float = 0.5):
     data, = _forecast_vectors(values)
     if not 0 < alpha <= 1:
         raise HTTPException(status_code=422, detail="Alpha must be in (0, 1].")
-    result = [float(data[0])]
-    weight = Fraction(alpha)
-    for x in data[1:]:
-        result.append(float(weight * x + (1 - weight) * Fraction(result[-1])))
+    from decimal import Decimal, localcontext
+
+    # Preserve sub-ULP updates in the internal level. A bounded decimal
+    # context spans the full binary64 range with guard digits for cancellation.
+    with localcontext() as context:
+        context.prec = 800
+        level = Decimal.from_float(values[0])
+        weight = Decimal.from_float(alpha)
+        result = [float(level)]
+        for value in values[1:]:
+            level += weight * (Decimal.from_float(value) - level)
+            result.append(float(level))
     return {"result": result, "forecast": result[-1]}
 
 

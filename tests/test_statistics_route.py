@@ -17,3 +17,9 @@ def test_statistics_rejects_nonfinite_and_oversized_batches():
 def test_statistics_preserves_cancellation_residuals(values,expected):
     response=TestClient(app).get('/math/statistics',params=[('values',str(value)) for value in values])
     assert response.status_code==200 and response.json()['mean']==expected
+
+
+def test_statistics_mean_rounds_only_after_division():
+    response = TestClient(app).get('/math/statistics', params=[('values', v) for v in [1, 1, 2**-52]])
+    assert response.status_code == 200
+    assert response.json()['mean'] == 0.6666666666666667
