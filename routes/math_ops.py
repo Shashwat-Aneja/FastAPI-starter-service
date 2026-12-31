@@ -111,7 +111,7 @@ def quantile(q: float, values: List[float] = Query(...)):
     if not math.isfinite(q) or not 0 <= q <= 1 or not 1 <= len(values) <= 1000 or any(not math.isfinite(value) for value in values):
         raise HTTPException(status_code=422, detail="Provide q from 0 to 1 and 1–1000 finite values.")
     ordered = sorted(values)
-    position = Fraction.from_float(q) * (len(ordered) - 1)
+    position = Fraction(str(q)) * (len(ordered) - 1)
     lower = position.numerator // position.denominator
     weight = position - lower
     upper = min(lower + 1, len(ordered) - 1)
