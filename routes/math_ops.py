@@ -755,10 +755,18 @@ def exponential_smoothing(values: List[float] = Query(...), alpha: float = 0.5):
     data, = _forecast_vectors(values)
     if not 0 < alpha <= 1:
         raise HTTPException(status_code=422, detail="Alpha must be in (0, 1].")
-    result = [float(data[0])]
-    weight = Fraction(alpha)
-    for x in data[1:]:
-        result.append(float(weight * x + (1 - weight) * Fraction(result[-1])))
+    from decimal import Decimal, localcontext
+
+    # Preserve sub-ULP updates in the internal level. A bounded decimal
+    # context spans the full binary64 range with guard digits for cancellation.
+    with localcontext() as context:
+        context.prec = 800
+        level = Decimal.from_float(values[0])
+        weight = Decimal.from_float(alpha)
+        result = [float(level)]
+        for value in values[1:]:
+            level += weight * (Decimal.from_float(value) - level)
+            result.append(float(level))
     return {"result": result, "forecast": result[-1]}
 
 
