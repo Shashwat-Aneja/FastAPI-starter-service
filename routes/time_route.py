@@ -53,7 +53,13 @@ def get_zoned_time(name: str = Query(default="UTC", min_length=1, max_length=100
 def convert_time(instant: str = Query(..., min_length=1, max_length=100), name: str = Query(default="UTC", min_length=1, max_length=100)):
     """Convert an offset-aware ISO 8601 instant to an IANA time zone."""
     try:
-        parsed = datetime.fromisoformat(instant.strip().replace("Z", "+00:00"))
+        value = instant.strip()
+        # fromisoformat normalizes out-of-range offset minutes/seconds.
+        # Reject those spellings rather than silently shifting the instant.
+        offset = re.search(r"[+-]([0-9]{2})(?::?([0-9]{2}))?(?::?([0-9]{2}))?(?:[.,][0-9]+)?$", value)
+        if offset and (int(offset[1]) >= 24 or any(int(v) >= 60 for v in offset.groups()[1:] if v)):
+            raise ValueError("Invalid numeric offset")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             raise ValueError("An explicit UTC or numeric offset is required")
         zone = ZoneInfo(name)
