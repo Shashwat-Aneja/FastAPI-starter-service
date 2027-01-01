@@ -151,3 +151,16 @@ def shift(instant: str, microseconds: str, name: str = Query("UTC", min_length=1
     except OverflowError:
         raise HTTPException(status_code=422, detail="Shifted instant outside supported range.")
     return _zoned_result(shifted, name)
+
+
+@router.get("/overlap")
+def overlap(start: str, end: str, other_start: str, other_end: str):
+    """Intersect [start, end) intervals on the UTC timeline."""
+    a, b, c, d = map(_as_utc, (start, end, other_start, other_end))
+    if a > b or c > d:
+        raise HTTPException(status_code=422, detail="An interval ends before it starts.")
+    low, high = max(a, c), min(b, d)
+    if high <= low:
+        return {"start": None, "end": None, "microseconds": "0"}
+    return {"start": low.isoformat(), "end": high.isoformat(),
+            "microseconds": str(_unix_microseconds(high) - _unix_microseconds(low))}
