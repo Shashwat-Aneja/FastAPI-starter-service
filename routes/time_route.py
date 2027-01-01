@@ -59,6 +59,12 @@ def convert_time(instant: str = Query(..., min_length=1, max_length=100), name: 
         offset = re.search(r"[+-]([0-9]{2})(?::?([0-9]{2}))?(?::?([0-9]{2}))?(?:[.,][0-9]+)?$", value)
         if offset and (int(offset[1]) >= 24 or any(int(v) >= 60 for v in offset.groups()[1:] if v)):
             raise ValueError("Invalid numeric offset")
+        # Python versions before 3.11 require colon-separated offsets.
+        if offset and re.fullmatch(r"[+-](?:[0-9]{2}|[0-9]{4}|[0-9]{6})", offset[0]):
+            hours, minutes, seconds = offset.groups()
+            value = value[:offset.start()] + offset[0][0] + hours + ":" + (minutes or "00")
+            if seconds:
+                value += ":" + seconds
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             raise ValueError("An explicit UTC or numeric offset is required")
