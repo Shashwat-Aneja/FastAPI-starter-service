@@ -59,6 +59,12 @@ def convert_time(instant: str = Query(..., min_length=1, max_length=100), name: 
         offset = re.search(r"[+-]([0-9]{2})(?::?([0-9]{2}))?(?::?([0-9]{2}))?(?:[.,][0-9]+)?$", value)
         if offset and (int(offset[1]) >= 24 or any(int(v) >= 60 for v in offset.groups()[1:] if v)):
             raise ValueError("Invalid numeric offset")
+        # Python versions before 3.11 require colon-separated offsets.
+        if offset and re.fullmatch(r"[+-](?:[0-9]{2}|[0-9]{4}|[0-9]{6})", offset[0]):
+            hours, minutes, seconds = offset.groups()
+            value = value[:offset.start()] + offset[0][0] + hours + ":" + (minutes or "00")
+            if seconds:
+                value += ":" + seconds
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             raise ValueError("An explicit UTC or numeric offset is required")
@@ -145,3 +151,29 @@ def shift(instant: str, microseconds: str, name: str = Query("UTC", min_length=1
     except OverflowError:
         raise HTTPException(status_code=422, detail="Shifted instant outside supported range.")
     return _zoned_result(shifted, name)
+
+
+@router.get("/overlap")
+def overlap(start: str, end: str, other_start: str, other_end: str):
+    """Intersect [start, end) intervals on the UTC timeline."""
+    a, b, c, d = map(_as_utc, (start, end, other_start, other_end))
+    if a > b or c > d:
+        raise HTTPException(status_code=422, detail="An interval ends before it starts.")
+    low, high = max(a, c), min(b, d)
+    if high <= low:
+        return {"start": None, "end": None, "microseconds": "0"}
+    return {"start": low.isoformat(), "end": high.isoformat(),
+            "microseconds": str(_unix_microseconds(high) - _unix_microseconds(low))}
+
+
+@router.get("/bucket")
+def bucket(instant: str, seconds: int = Query(..., ge=1, le=86400)):
+    """Return inclusive start and exclusive end, even before 1970."""
+    utc = _as_utc(instant)
+    remainder = _unix_microseconds(utc) % (seconds * 1_000_000)
+    try:
+        start = utc - timedelta(microseconds=remainder)
+        end = start + timedelta(seconds=seconds)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Bucket exceeds datetime range.")
+    return {"start": start.isoformat(), "end": end.isoformat()}

@@ -254,3 +254,8 @@ GET /math/ks-distance — Compute the maximum gap between two empirical CDFs. Su
 GET /math/wasserstein-distance — Measure one-dimensional earth mover distance in sample units. Supply repeated left and right parameters with 1–1000 finite values per sample. Sample lengths may differ.
 
 GET /math/cliffs-delta — Estimate signed ordinal effect size with ties contributing zero. Supply repeated left and right parameters with 1–1000 finite values per sample. Sample lengths may differ.
+
+
+GET /time/overlap — Compute the intersection of two half-open intervals using UTC microseconds. Supply start, end, other_start and other_end. Empty intersections have null endpoints. Use timestamps with seconds and a UTC offset.
+
+GET /time/bucket — Locate an instant in a fixed-length UTC window anchored at the Unix epoch. Supply instant and seconds (1–86400). The end is exclusive. Use timestamps with seconds and a UTC offset.
