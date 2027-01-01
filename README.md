@@ -257,3 +257,5 @@ GET /math/cliffs-delta — Estimate signed ordinal effect size with ties contrib
 
 
 GET /time/overlap — Compute the intersection of two half-open intervals using UTC microseconds. Supply start, end, other_start and other_end. Empty intersections have null endpoints. Use timestamps with seconds and a UTC offset.
+
+GET /time/bucket — Locate an instant in a fixed-length UTC window anchored at the Unix epoch. Supply instant and seconds (1–86400). The end is exclusive. Use timestamps with seconds and a UTC offset.

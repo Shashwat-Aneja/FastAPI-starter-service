@@ -164,3 +164,16 @@ def overlap(start: str, end: str, other_start: str, other_end: str):
         return {"start": None, "end": None, "microseconds": "0"}
     return {"start": low.isoformat(), "end": high.isoformat(),
             "microseconds": str(_unix_microseconds(high) - _unix_microseconds(low))}
+
+
+@router.get("/bucket")
+def bucket(instant: str, seconds: int = Query(..., ge=1, le=86400)):
+    """Return inclusive start and exclusive end, even before 1970."""
+    utc = _as_utc(instant)
+    remainder = _unix_microseconds(utc) % (seconds * 1_000_000)
+    try:
+        start = utc - timedelta(microseconds=remainder)
+        end = start + timedelta(seconds=seconds)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="Bucket exceeds datetime range.")
+    return {"start": start.isoformat(), "end": end.isoformat()}
