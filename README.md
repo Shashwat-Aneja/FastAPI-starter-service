@@ -259,3 +259,15 @@ GET /math/cliffs-delta — Estimate signed ordinal effect size with ties contrib
 GET /time/overlap — Compute the intersection of two half-open intervals using UTC microseconds. Supply start, end, other_start and other_end. Empty intersections have null endpoints. Use timestamps with seconds and a UTC offset.
 
 GET /time/bucket — Locate an instant in a fixed-length UTC window anchored at the Unix epoch. Supply instant and seconds (1–86400). The end is exclusive. Use timestamps with seconds and a UTC offset.
+
+GET /time/local-calendar — Supply instant and optional IANA name (UTC by default) for the local date, ordinal day and ISO week fields.
+
+GET /time/zone-info — Supply instant and IANA name. Returns offset and daylight adjustment in seconds, abbreviation and fold to distinguish repeated local hours.
+
+GET /time/calendar-days — Subtract the local dates of start and end in name (default UTC). A 23-hour daylight-saving day counts as one date change.
+
+GET /time/shift-months — Shift day (YYYY-MM-DD) by signed months. Clamp to the last day of the destination month.
+
+GET /time/coverage — Pair repeated starts and ends (1–500 offset timestamps). Merge adjacent or overlapping half-open spans and total their duration in microseconds.
+
+GET /time/gaps — Use start and end to bound a window. Supply repeated starts and ends as for coverage. Returns uncovered intervals clipped to that window.
