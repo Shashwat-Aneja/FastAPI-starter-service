@@ -261,3 +261,5 @@ GET /time/overlap — Compute the intersection of two half-open intervals using 
 GET /time/bucket — Locate an instant in a fixed-length UTC window anchored at the Unix epoch. Supply instant and seconds (1–86400). The end is exclusive. Use timestamps with seconds and a UTC offset.
 
 GET /time/local-calendar — Supply instant and optional IANA name (UTC by default) for the local date, ordinal day and ISO week fields.
+
+GET /time/zone-info — Supply instant and IANA name. Returns offset and daylight adjustment in seconds, abbreviation and fold to distinguish repeated local hours.

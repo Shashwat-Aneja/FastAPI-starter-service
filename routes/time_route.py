@@ -198,3 +198,11 @@ def local_calendar(instant: str, name: str = Query("UTC", min_length=1, max_leng
     year, week, weekday = day.isocalendar()
     return {"date": day.isoformat(), "iso_year": year, "iso_week": week,
             "iso_weekday": weekday, "day_of_year": day.timetuple().tm_yday}
+
+
+@router.get("/zone-info")
+def zone_info(instant: str, name: str = Query(..., min_length=1, max_length=100)):
+    local = _local_instant(instant, name)
+    return {"local": local.isoformat(), "abbreviation": local.tzname(),
+            "offset_seconds": int(local.utcoffset().total_seconds()),
+            "dst_seconds": int(local.dst().total_seconds()), "fold": local.fold}
