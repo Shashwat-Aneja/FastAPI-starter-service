@@ -65,7 +65,7 @@ def convert_time(instant: str = Query(..., min_length=1, max_length=100), name: 
             value = value[:offset.start()] + offset[0][0] + hours + ":" + (minutes or "00")
             if seconds:
                 value += ":" + seconds
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(_pad_fraction(value).replace("Z", "+00:00"))
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             raise ValueError("An explicit UTC or numeric offset is required")
         zone = ZoneInfo(name)
@@ -78,11 +78,17 @@ def convert_time(instant: str = Query(..., min_length=1, max_length=100), name: 
 _WALL = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
 
 
+def _pad_fraction(value):
+    """Older fromisoformat versions only accept three or six digits."""
+    return re.sub(r"(T[0-9]{2}:[0-9]{2}:[0-9]{2}\.)([0-9]{1,6})(?=Z|[+-]|$)",
+                  lambda m: m[1] + m[2].ljust(6, "0"), value)
+
+
 def _as_utc(value):
     try:
         if not re.fullmatch(_WALL + r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", value):
             raise ValueError
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+        return datetime.fromisoformat(_pad_fraction(value).replace("Z", "+00:00")).astimezone(timezone.utc)
     except (ValueError, OverflowError):
         raise HTTPException(status_code=422, detail="Provide an ISO timestamp with seconds and a UTC offset.")
 
@@ -127,7 +133,7 @@ def resolve_local(local: str, name: str = Query(..., min_length=1, max_length=10
     try:
         if not re.fullmatch(_WALL, local) or fold not in (None, "0", "1"):
             raise ValueError
-        wall = datetime.fromisoformat(local)
+        wall = datetime.fromisoformat(_pad_fraction(local))
         zone = ZoneInfo(name)
         candidates = {}
         for choice in (0, 1):
