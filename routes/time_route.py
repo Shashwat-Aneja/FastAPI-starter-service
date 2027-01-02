@@ -213,3 +213,18 @@ def calendar_days(start: str, end: str, name: str = Query("UTC", min_length=1, m
     first = _local_instant(start, name).date()
     last = _local_instant(end, name).date()
     return {"days": (last - first).days}
+
+
+@router.get("/shift-months")
+def shift_months(day: str, months: int = Query(..., ge=-120000, le=120000)):
+    from calendar import monthrange
+    from datetime import date
+    try:
+        value = date.fromisoformat(day)
+        if value.isoformat() != day:
+            raise ValueError
+        year, index = divmod(value.year * 12 + value.month - 1 + months, 12)
+        final_day = min(value.day, monthrange(year, index + 1)[1])
+        return {"date": date(year, index + 1, final_day).isoformat()}
+    except (ValueError, OverflowError):
+        raise HTTPException(status_code=422, detail="Invalid input or resulting date.")

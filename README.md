@@ -265,3 +265,5 @@ GET /time/local-calendar — Supply instant and optional IANA name (UTC by defau
 GET /time/zone-info — Supply instant and IANA name. Returns offset and daylight adjustment in seconds, abbreviation and fold to distinguish repeated local hours.
 
 GET /time/calendar-days — Subtract the local dates of start and end in name (default UTC). A 23-hour daylight-saving day counts as one date change.
+
+GET /time/shift-months — Shift day (YYYY-MM-DD) by signed months. Clamp to the last day of the destination month.
