@@ -255,3 +255,20 @@ def _interval_report(intervals):
 @router.get("/coverage")
 def coverage(starts: list[str] = Query(...), ends: list[str] = Query(...)):
     return _interval_report(_merged_intervals(starts, ends))
+
+
+@router.get("/gaps")
+def gaps(start: str, end: str, starts: list[str] = Query(...), ends: list[str] = Query(...)):
+    cursor, stop = _as_utc(start), _as_utc(end)
+    if cursor > stop:
+        raise HTTPException(status_code=422, detail="Window ends before it starts.")
+    free = []
+    for a, b in _merged_intervals(starts, ends):
+        if a >= stop:
+            break
+        if cursor < a:
+            free.append((cursor, a))
+        cursor = max(cursor, b)
+    if cursor < stop:
+        free.append((cursor, stop))
+    return _interval_report(free)

@@ -269,3 +269,5 @@ GET /time/calendar-days — Subtract the local dates of start and end in name (d
 GET /time/shift-months — Shift day (YYYY-MM-DD) by signed months. Clamp to the last day of the destination month.
 
 GET /time/coverage — Pair repeated starts and ends (1–500 offset timestamps). Merge adjacent or overlapping half-open spans and total their duration in microseconds.
+
+GET /time/gaps — Use start and end to bound a window. Supply repeated starts and ends as for coverage. Returns uncovered intervals clipped to that window.
