@@ -267,3 +267,5 @@ GET /time/zone-info — Supply instant and IANA name. Returns offset and dayligh
 GET /time/calendar-days — Subtract the local dates of start and end in name (default UTC). A 23-hour daylight-saving day counts as one date change.
 
 GET /time/shift-months — Shift day (YYYY-MM-DD) by signed months. Clamp to the last day of the destination month.
+
+GET /time/coverage — Pair repeated starts and ends (1–500 offset timestamps). Merge adjacent or overlapping half-open spans and total their duration in microseconds.

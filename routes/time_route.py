@@ -228,3 +228,30 @@ def shift_months(day: str, months: int = Query(..., ge=-120000, le=120000)):
         return {"date": date(year, index + 1, final_day).isoformat()}
     except (ValueError, OverflowError):
         raise HTTPException(status_code=422, detail="Invalid input or resulting date.")
+
+
+def _merged_intervals(starts, ends):
+    if len(starts) != len(ends) or not 1 <= len(starts) <= 500:
+        raise HTTPException(status_code=422, detail="Provide 1–500 paired starts and ends.")
+    merged = []
+    for a, b in sorted((_as_utc(a), _as_utc(b)) for a, b in zip(starts, ends)):
+        if b < a:
+            raise HTTPException(status_code=422, detail="Interval ends before it starts.")
+        if a == b:
+            continue
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(b, merged[-1][1])
+        else:
+            merged.append([a, b])
+    return merged
+
+
+def _interval_report(intervals):
+    total = sum(_unix_microseconds(b) - _unix_microseconds(a) for a, b in intervals)
+    return {"microseconds": str(total), "intervals": [
+        {"start": a.isoformat(), "end": b.isoformat()} for a, b in intervals]}
+
+
+@router.get("/coverage")
+def coverage(starts: list[str] = Query(...), ends: list[str] = Query(...)):
+    return _interval_report(_merged_intervals(starts, ends))
