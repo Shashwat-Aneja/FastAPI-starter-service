@@ -183,3 +183,18 @@ def bucket(instant: str, seconds: int = Query(..., ge=1, le=86400)):
     except OverflowError:
         raise HTTPException(status_code=422, detail="Bucket exceeds datetime range.")
     return {"start": start.isoformat(), "end": end.isoformat()}
+
+
+def _local_instant(instant, name):
+    try:
+        return _as_utc(instant).astimezone(ZoneInfo(name))
+    except (ZoneInfoNotFoundError, ValueError, OverflowError, OSError):
+        raise HTTPException(status_code=422, detail="Unsupported timezone or local date.")
+
+
+@router.get("/local-calendar")
+def local_calendar(instant: str, name: str = Query("UTC", min_length=1, max_length=100)):
+    day = _local_instant(instant, name).date()
+    year, week, weekday = day.isocalendar()
+    return {"date": day.isoformat(), "iso_year": year, "iso_week": week,
+            "iso_weekday": weekday, "day_of_year": day.timetuple().tm_yday}
